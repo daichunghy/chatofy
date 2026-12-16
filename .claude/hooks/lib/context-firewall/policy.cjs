@@ -26,10 +26,44 @@
  */
 const SAFE_REWRITES = Object.freeze({});
 
+/**
+ * A bounded log command with a filter added. Where the bound is a final stage
+ * (`dmesg | tail -n 200`) the filter goes before it, so the bound stays last.
+ *
+ * @param {string} bounded
+ * @param {string} filter
+ * @returns {string}
+ */
+function filteredBound(bounded, filter) {
+  const stage = / \| (?:tail -n|Select-Object -Last) \d+$/.exec(bounded);
+  return stage
+    ? `${bounded.slice(0, stage.index)} | ${filter}${stage[0]}`
+    : `${bounded} | ${filter}`;
+}
+
 function humanBytes(bytes) {
   if (!Number.isFinite(bytes)) return 'unknown size';
   if (bytes >= 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
   return `${Math.round(bytes / 1024)} KB`;
+}
+
+/**
+ * A path written so the calling shell reads it back as one word: left bare
+ * when it holds only safe characters, otherwise single-quoted (POSIX `'\''`,
+ * PowerShell `''` for an embedded quote), so the advised command runs as shown.
+ * PowerShell reads a bare `,` as an array and a leading `@` as splatting, and
+ * a POSIX shell expands a leading `~`, so those are quoted too.
+ *
+ * @param {string} target
+ * @param {string} [dialect]
+ * @returns {string}
+ */
+function shellWord(target, dialect) {
+  const text = String(target);
+  if (dialect === 'powershell') {
+    return /^[\w%+=:.\/\\~-]+$/.test(text) ? text : `'${text.replace(/'/g, "''")}'`;
+  }
+  return /^(?!~)[\w@%+=:,.\/~-]+$/.test(text) ? text : `'${text.replace(/'/g, "'\\''")}'`;
 }
 
 /**
@@ -54,23 +88,33 @@ function strategyFor(signal, facts) {
           'Bound the result set with head_limit, or scope the search with path/glob. ' +
           'Use output_mode "files_with_matches" first to find where to look, then read those files.'
       };
-    case 'shell.file-dump':
+    case 'shell.file-dump': {
+      const target = shellWord(signal.target, signal.dialect);
       return {
-        reason: `\`${signal.verb} ${signal.target}\` prints the whole file (${humanBytes(signal.bytes)}).`,
+        reason: `\`${signal.verb} ${target}\` prints the whole file (${humanBytes(signal.bytes)}).`,
         strategy: signal.dialect === 'powershell'
-          ? `Extract only what you need: \`Select-String -Pattern <pattern> -Path ${signal.target}\`, ` +
-            `\`Get-Content ${signal.target} -Tail 200\`, or ` +
-            `\`Get-Content ${signal.target} | Select-Object -Skip <start> -First <count>\`.`
-          : `Extract only what you need: \`grep -n <pattern> ${signal.target}\`, ` +
-            `\`tail -n 200 ${signal.target}\`, or \`sed -n '<start>,<end>p' ${signal.target}\`.`
+          ? `Extract only what you need: \`Select-String -Pattern <pattern> -Path ${target}\`, ` +
+            `\`Get-Content ${target} -Tail 200\`, or ` +
+            `\`Get-Content ${target} | Select-Object -Skip <start> -First <count>\`.`
+          : `Extract only what you need: \`grep -n <pattern> ${target}\`, ` +
+            `\`tail -n 200 ${target}\`, or \`sed -n '<start>,<end>p' ${target}\`.`
       };
-    case 'shell.log-stream':
+    }
+    case 'shell.log-stream': {
+      // A filter alone is not a bound: it can still match every line, so the
+      // advice bounds the stream first and filters the bounded output.
+      const bounded = signal.suggestion || `${signal.verb} ${signal.boundFlag} 200`;
+      const filter = signal.dialect === 'powershell'
+        ? (/^get-(?:winevent|eventlog)\b/i.test(bounded) ? 'Where-Object { <condition> }' : 'Select-String <pattern>')
+        : 'grep <pattern>';
       return {
-        reason: `\`${signal.verb}\` streams the full log with no bound.`,
-        strategy: signal.dialect === 'powershell'
-          ? `Bound it with \`${signal.boundFlag}\`, or filter with Where-Object before reading.`
-          : `Bound it with \`${signal.boundFlag}\`, or filter with grep before reading.`
+        reason: signal.follow
+          ? `\`${signal.verb}\` follows the log and never ends.`
+          : `\`${signal.verb}\` streams the full log with no bound.`,
+        strategy: `Read a bounded snapshot: \`${bounded}\`. ` +
+          `To filter, pipe that bounded command: \`${filteredBound(bounded, filter)}\`.`
       };
+    }
     case 'shell.recursive-search':
       return {
         reason: `\`${signal.verb}\` searches recursively with no narrowing flag.`,
@@ -92,6 +136,14 @@ function strategyFor(signal, facts) {
             : signal.verb === 'find'
               ? 'Add -maxdepth, scope the starting path, or pipe through head.'
               : 'Add -L to bound depth, or scope the starting path.'
+      };
+    case 'shell.unjudged-grouping':
+      return {
+        reason: `This call nests too much text around \`${signal.verb}\` to check what it prints.`,
+        strategy: 'Run the file read as its own short command, bounded with ' +
+          (signal.dialect === 'powershell'
+            ? '`Select-String`, `-Tail` or `Select-Object -First`.'
+            : '`grep`, `head` or `tail`.')
       };
     default:
       return { reason: 'This call has a large blast radius.', strategy: 'Narrow it before retrying.' };

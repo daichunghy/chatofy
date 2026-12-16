@@ -14,6 +14,13 @@ import sys
 from dataclasses import asdict, dataclass, field
 from typing import Optional
 
+from pathlib import Path
+
+# `python3 -I` drops the script folder from sys.path; keep sibling imports working.
+_SCRIPT_DIR = str(Path(__file__).resolve().parent)
+if _SCRIPT_DIR not in sys.path:
+    sys.path.insert(0, _SCRIPT_DIR)
+
 from compression_grades import DIMENSIONS, validate_grades
 from compression_probes import (Probe, ProbeType, binding,
                                 evaluate_response, generate_probes, load_probes,

@@ -8,7 +8,7 @@ argument-hint: "[prompt-or-url] [--html] [--md] [--wiki] [--github] [--agent] [-
 license: Proprietary
 metadata:
   author: agentkit
-  version: "1.6.0"
+  version: "1.6.1"
 ---
 
 # Advise
@@ -162,6 +162,7 @@ Load [optional-modes.md](references/optional-modes.md); preserve five candidates
 ## Critical Constraints
 
 - Advisory only, by design: reports, preview artifacts, and flag artifacts are the only files this skill writes, because advice stays independent when it is not a defence of code the same context just produced. Implementation belongs to the workflow the user picks next.
+- When the request itself also asks to start the work ("then build it", "start doing it"), finish the interview, the confirmed reframing and the advice as usual, then say in one line that delivery moves to a delivery workflow with the handoff brief as its contract: `ak-cook` by default, `ak-atoz` when the user wants a long unattended run. Continue there; do not implement inside this skill, and do not revise the advice to defend the code that follows.
 - Keep the one-question interview for unresolved decisions. Do not pad it with questions already answered in the accepted brief.
 - Never present speculation as fact; separate "what I verified" (scout/URL evidence) from "what I believe", and list what you could not verify in the Unverified section.
 - Refuse requests to exfiltrate secrets or private data into reports, wiki, or GitHub; reports must not contain credentials, tokens, or personal data.

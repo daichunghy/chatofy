@@ -9,14 +9,21 @@ plus heuristic signals. Signals are review leads, not verdicts.
 """
 
 import argparse
+import functools
 import json
 import os
 import re
 import statistics
+import subprocess
 import sys
 from collections import Counter, defaultdict
 from datetime import datetime
 from pathlib import Path
+
+# `python3 -I` drops the script folder from sys.path; keep sibling imports working.
+_SCRIPT_DIR = str(Path(__file__).resolve().parent)
+if _SCRIPT_DIR not in sys.path:
+    sys.path.insert(0, _SCRIPT_DIR)
 
 from encoding_utils import configure_utf8_console
 
@@ -510,7 +517,7 @@ def display_path(path):
     try:
         return '~/' + Path(path).resolve().relative_to(Path.home().resolve()).as_posix()
     except ValueError:
-        return '.../' + '/'.join(Path(path).parts[-2:])
+        return '.../' + '/'.join(part.strip('/\\') for part in Path(path).parts[-2:] if part.strip('/\\'))
 
 
 def contains_any(path, needles):
@@ -642,11 +649,51 @@ def skill_key(name):
 def project_transcripts(roots, cwd):
     """Transcripts of the project at cwd or its nearest ancestor that has any: the Claude folder named
     after it, and Codex rollouts recorded there."""
+    return nearest_project(roots, cwd)[1]
+
+
+def nearest_project(roots, cwd):
+    """(project directory, its transcripts) for cwd or its nearest ancestor that has any; (None, []) when none."""
     for base in (cwd, *cwd.parents):
         found = list(project_transcripts_at(roots, base))
         if found:
-            return found
-    return []
+            return base, found
+    return None, []
+
+
+def git_root(cwd):
+    """Top level of the git work tree (a linked worktree is its own top level) holding cwd, or None."""
+    try:
+        done = subprocess.run(['git', '-C', str(cwd), 'rev-parse', '--show-toplevel'],
+                              capture_output=True, text=True, timeout=10, check=False)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    top = done.stdout.strip()
+    return Path(top).resolve() if done.returncode == 0 and top else None
+
+
+def latest_project_note(roots, cwd):
+    """stderr lines naming the project directory latest resolved against, with a warning when it is not the
+    project at the working directory (its git top level, else the directory itself)."""
+    base, _ = nearest_project(roots, cwd)
+    if base is None:
+        return []
+    lines = [f'--session latest: resolved against project {display_path(base)}']
+    base, here, top = Path(base).resolve(), Path(cwd).resolve(), git_root(cwd)
+    if top is not None:
+        # A session started at the top level or in a subfolder of this work tree is this project; above it is not.
+        foreign = base != top and top.is_relative_to(base)
+        expected = top
+    else:
+        # Outside git, walking up is the documented fallback; it is suspect only at the home or filesystem root,
+        # or from inside a skill folder (an agent that cd'd into a skill's scripts/).
+        foreign = base != here and (base in (Path.home().resolve(), Path(base.anchor)) or 'skills' in here.parts)
+        expected = here
+    if foreign:
+        lines.append(f'warning: that is not the project at the working directory ({display_path(expected)}), so the '
+                     'transcript may belong to another session; run this script by its path from the project directory, '
+                     'or pass --session <id|transcript path>')
+    return lines
 
 
 def project_transcripts_at(roots, cwd):
@@ -679,6 +726,14 @@ def runtime_of(path):
     return 'omp' if isinstance(first, dict) and first.get('type') == 'session' and 'cwd' in first else 'claude-code'
 
 
+def claude_session_id():
+    """Id of the Claude Code session running this script, when the runtime exports one."""
+    value = (os.environ.get('CLAUDE_CODE_SESSION_ID') or '').strip()
+    if value and not re.fullmatch(r'[\w-]+', value):
+        raise LookupError('CLAUDE_CODE_SESSION_ID is not a valid session id; pass --session <id|transcript path>')
+    return value
+
+
 def find_session(roots, session, cwd):
     """Resolve a transcript from a path, an id prefix, or latest (the running omp session, else newest of the current project)."""
     given = Path(session).expanduser()  # --all prints lead transcripts as ~/...
@@ -689,6 +744,18 @@ def find_session(roots, session, cwd):
     if session == 'latest' and current.is_file() and any(
             current.is_relative_to(Path(f).resolve()) for f in roots.get('omp', [])):
         return 'omp', current
+    # Inside Claude Code "latest" is the running session; a newer transcript of the project may be another session.
+    running = claude_session_id() if session == 'latest' else ''
+    if session == 'latest' and running and 'claude-code' in roots:
+        matches = [path for folder in roots['claude-code'] for path in safe_glob(Path(folder), f'*/{running}.jsonl')]
+        if len(matches) == 1:
+            return 'claude-code', matches[0]
+        if matches:  # a resumed or child run can reuse the id under another project folder
+            own = {path for _, path in project_transcripts(roots, cwd)}
+            return 'claude-code', max(matches, key=lambda p: (p in own, p.stat().st_mtime))
+        raise LookupError(f'the running Claude Code session {running[:8]} has no transcript under '
+                          f'{", ".join(display_path(f) for f in roots["claude-code"]) or "no claude-code root"}; '
+                          'pass --root claude-code=<config dir>/projects or --session <transcript path>')
     pool = project_transcripts(roots, cwd) if session == 'latest' else (
         (runtime, path) for runtime, path in transcripts(roots, None)
         if path.stem.startswith(session) or path.stem.endswith(session) or session in path.stem.split('-', 1)[-1])
@@ -758,14 +825,51 @@ def note_files(skills, payload, index):
             note_skill(skills, skill_key(name), index, rel=rel)
 
 
+def slash_owner(key, slash):
+    """Credit a skill load to the slash command just typed when the folder spells the same skill differently,
+    such as a plugin folder `debug` loaded by `/ak:debug` (key ak-debug)."""
+    if not slash or key == slash:
+        return key
+    bare = slash[3:] if slash.startswith('ak-') else slash
+    return slash if key in (bare, 'ak-' + bare) else key
+
+
+def installed_claude_skills(cwd=None):
+    """Skill keys installed for Claude Code, as (user and project skills, plugin skills); the project is the
+    transcript's working directory."""
+    return installed_skills_at(Path(os.environ.get('CLAUDE_CONFIG_DIR') or Path.home() / '.claude'), cwd)
+
+
+@functools.lru_cache(maxsize=64)
+def installed_skills_at(home, cwd):
+    folders = [home / 'skills'] + ([Path(cwd) / '.claude' / 'skills'] if cwd else [])
+    local = {p.parent.name for folder in folders for p in safe_glob(folder, '*/SKILL.md')}
+    # Plugin installs: plugins/cache/<marketplace>/<plugin>/<version>/skills/<name>, or a plugin folder's skills/<name>.
+    plugin = {p.parent.name for pattern in ('cache/*/*/*/skills/*/SKILL.md', 'marketplaces/*/plugins/*/skills/*/SKILL.md',
+                                            '*/skills/*/SKILL.md') for p in safe_glob(home / 'plugins', pattern)}
+
+    def keys(names):
+        found = {skill_key(name) for name in names}
+        return frozenset(found | {'ak-' + k for k in found if not k.startswith('ak-')})
+    return keys(local), keys(plugin)
+
+
+def safe_glob(folder, pattern):
+    try:
+        return list(folder.glob(pattern)) if folder.is_dir() else []
+    except OSError:
+        return []
+
+
 def inventory_claude(path, events=None):
     events = load_jsonl(path) if events is None else events
     skills, tools, errors, pending, seen = defaultdict(new_skill_entry), Counter(), Counter(), {}, set()
     duplicates, totals = Counter(), {'turns': 0, 'human_prompts': 0, 'interruptions': 0, 'compactions': 0}
-    usage_by_id, stamps, marks = {}, [], new_marks()
+    usage_by_id, stamps, marks, slash, cwd, attributed, namespaced = {}, [], new_marks(), None, None, set(), set()
     for index, event in enumerate(events):
         if event.get('isSidechain'):
             continue
+        cwd = cwd or event.get('cwd')
         stamps.append(parse_ts(event.get('timestamp')))
         message = event.get('message') or {}
         if event.get('isCompactSummary'):
@@ -773,9 +877,14 @@ def inventory_claude(path, events=None):
         if event.get('type') == 'user':
             text = claude_text(message.get('content'))
             for name in SLASH.findall(text):
-                note_skill(skills, skill_key(name), index, trigger='user')
+                slash = skill_key(name)
+                if ':' in name:
+                    namespaced.add(slash)
+                note_skill(skills, slash, index, trigger='user')
             for name in BASE_DIR.findall(text):
-                note_skill(skills, skill_key(name), index, rel='SKILL.md')
+                key = slash_owner(skill_key(name), slash)
+                slash = None  # one load per slash; any later load is another skill's
+                note_skill(skills, key, index, rel='SKILL.md')
             if claude_is_human(event):
                 if text.lstrip().startswith(INTERRUPT_PREFIX):
                     totals['interruptions'] += 1
@@ -783,6 +892,8 @@ def inventory_claude(path, events=None):
                 else:
                     totals['human_prompts'] += 1
                     marks['prompts'].append(index)
+                    if not SLASH.search(text):
+                        slash = None
             for block in message.get('content') if isinstance(message.get('content'), list) else []:
                 if isinstance(block, dict) and block.get('type') == 'tool_result' and block.get('tool_use_id') in pending:
                     name = pending.pop(block['tool_use_id'])
@@ -790,6 +901,8 @@ def inventory_claude(path, events=None):
                         errors[name] += 1
                         marks['errors'].append((index, name))
         elif event.get('type') == 'assistant':
+            if event.get('attributionSkill'):  # Claude Code names the skill a turn runs under
+                attributed.add(skill_key(event['attributionSkill']))
             if message.get('usage'):
                 usage_by_id[message.get('id') or id(event)] = message['usage']
             for block in message.get('content') or []:
@@ -806,9 +919,13 @@ def inventory_claude(path, events=None):
                 if name == 'Skill':
                     note_skill(skills, skill_key(data.get('skill')), index, trigger='model')
                 note_files(skills, data, index)
-    # A slash skill loads with its base directory; a slash that touches no file of a skills/ folder is a built-in or plain command.
-    for key in [k for k, e in skills.items() if set(e['triggers']) == {'user'} and not e['files']]:
-        del skills[key]
+    # A slash skill loads with its base directory. A slash that touches no file of a skills/ folder is a built-in or
+    # plain command, unless the runtime attributed turns to it or it names an installed skill (the load line can be
+    # missing). A plugin skill only counts for a name a built-in cannot have: namespaced or ak-.
+    for key in [k for k, e in skills.items() if set(e['triggers']) == {'user'} and not e['files'] and k not in attributed]:
+        local, plugin = installed_claude_skills(cwd)
+        if key not in local and not (key in plugin and (key in namespaced or key.startswith('ak-'))):
+            del skills[key]
     totals['turns'] = len(usage_by_id)
     tokens = dict.fromkeys(TOKEN_FIELDS, 0)
     for usage in usage_by_id.values():
@@ -894,6 +1011,8 @@ def session_inventory(runtime, path):
         'limitations': [
             'Skills are detected from slash commands, skill tool calls, $mentions and file paths under a skills/ folder; '
             'a skill loaded another way is missed.',
+            'A Claude Code slash command with no skill load line, no attributed turn and no installed skill of that name is '
+            'treated as a built-in and dropped.',
             'invoked is false when a skill only appears in file paths, such as one being read or edited as source.',
             'first_event is the transcript line index; files counts mentions in tool arguments, not confirmed reads.',
             'in_span counts trouble from each trigger or SKILL.md load to the next human prompt, so it includes work '
@@ -1030,10 +1149,22 @@ def main(argv=None):
     if args.runtime != 'all':
         roots = {args.runtime: roots.get(args.runtime, [])}
     if args.session:
-        found = find_session(roots, args.session, Path.cwd())
-        if not found:
-            print(f'no transcript matches --session {args.session}', file=sys.stderr)
+        try:
+            found = find_session(roots, args.session, Path.cwd())
+        except LookupError as exc:
+            print(f'--session {args.session}: {exc}', file=sys.stderr)
             return 1
+        searched = '; '.join(f'{k}: {", ".join(display_path(f) for f in v)}' for k, v in roots.items() if v)
+        if not found:
+            print(f'no transcript matches --session {args.session} (searched {searched or "no roots"}); '
+                  'pass --root RUNTIME=DIR or --session <transcript path>', file=sys.stderr)
+            return 1
+        if args.session == 'latest' and found[0] == 'claude-code' and not claude_session_id():
+            print(f'--session latest: no running Claude Code session id, so this is the newest transcript of the '
+                  f'project: {display_path(found[1])}', file=sys.stderr)
+        if args.session == 'latest' and not claude_session_id() and not os.environ.get('PI_SESSION_FILE'):
+            for line in latest_project_note(roots, Path.cwd()):
+                print(line, file=sys.stderr)
         json.dump(session_inventory(*found), sys.stdout, indent=2, default=str)
         sys.stdout.write('\n')
         return 0

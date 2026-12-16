@@ -8,7 +8,7 @@ argument-hint: "\"<request or URL>\" [--yagni]"
 license: Proprietary
 metadata:
   author: agentkit
-  version: "1.0.0"
+  version: "1.0.2"
   workflow:
     follows: [ak-advise]
     precedes: [ak-plan, ak-cook, ak-ship]
@@ -82,10 +82,13 @@ issue-label and review rules summarized here.
 - **Balance speed against quota.** Size concurrency to the account's remaining
   usage and the machine's headroom, route mechanical pieces to cheaper models
   and design-heavy pieces to stronger ones, and throttle before hitting a limit
-  rather than after.
+  rather than after. Disk I/O is usually the first limit: gate every parallel
+  build, test or preflight on the `ak-orchestrate` skill's disk-pressure gate
+  and report its verdict at each check-in.
 - **Keep the machine clean.** Track every background process, dev server,
   watcher and worktree the run starts, reuse instead of duplicating, stop what
-  finished, and clear test caches and build artefacts the run produced.
+  finished, and clear test caches and build artefacts the run produced; when
+  free space falls below the floor, clean owned caches before more heavy work.
 - **Keep sub-sessions alive.** Watch each sub-session's state; when one stalls,
   errors or stops early, diagnose, then nudge, resume or re-dispatch it with a
   corrected brief. Check each reported result against its diff before
@@ -103,8 +106,9 @@ issue-label and review rules summarized here.
   fixing it in this run.
 - **Review in isolation.** The final review always runs in a fresh sub-session
   with isolated context (for example `ak-code-review` or `ak-review-pr`), never
-  in the orchestrator that wrote or integrated the code. Fix its findings and
-  re-review until clean.
+  in the orchestrator that wrote or integrated the code. Fix its blocking
+  findings; later rounds review only the fixes, and a third round that still
+  finds new blockers goes to the advisor before another round.
 - Keep a `manage_plan capability` list current so the user can watch progress
   without being asked anything.
 

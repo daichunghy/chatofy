@@ -149,7 +149,7 @@ ACTIONS:     [block / monitor / escalate — prioritized]
 1. **Markdown (.md)** — the source report with all ASCII art, tables, and formatting intact
 2. **Word (.docx)** — converted via pandoc for sharing with non-technical stakeholders
 
-**File naming:** `OSINT-REPORT-[CASE-ID]-[YYYY-MM-DD].md` and `.docx`
+**File naming:** `[YYYY-MM-DD]-OSINT-REPORT-[CASE-ID].md` and `.docx`
 **Save location:** Current working directory, or `./osint-reports/` subdirectory if it exists.
 
 This is non-optional. Every Deliver phase ends with both files saved and paths confirmed to the user.

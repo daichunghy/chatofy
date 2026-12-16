@@ -11,6 +11,8 @@
  * Core detection logic extracted to lib/project-detector.cjs for OpenCode plugin reuse.
  */
 
+// Under Grok Build, skip this Claude-compat copy when the Grok-native copy runs.
+try { require('./lib/grok-compat-duplicate-guard.cjs').exitIfGrokClaudeCompatDuplicate(__filename); } catch (_) { /* guard unavailable: run the hook */ }
 // Crash wrapper
 try {
   const fs = require('fs');
@@ -431,7 +433,7 @@ async function main() {
 
       // NEW: Resolved naming pattern for DRY file naming in agents
       // Example: "251212-1830-GH-88-{slug}" or "251212-1830-{slug}"
-      // Agents use: `{agent-type}-$CK_NAME_PATTERN.md` and substitute {slug}
+      // Reports use buildReportNamePattern: `{date}[-issue]-{agent-type}-{slug}.md`
       writeEnv(envFile, 'CK_NAME_PATTERN', namePattern);
 
       // Plan resolution

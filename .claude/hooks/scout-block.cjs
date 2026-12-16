@@ -24,6 +24,8 @@
  * Core logic extracted to lib/scout-checker.cjs for OpenCode plugin reuse.
  */
 
+// Under Grok Build, skip this Claude-compat copy when the Grok-native copy runs.
+try { require('./lib/grok-compat-duplicate-guard.cjs').exitIfGrokClaudeCompatDuplicate(__filename); } catch (_) { /* guard unavailable: run the hook */ }
 // Crash wrapper — catches require() failures and logs them
 try {
   const fs = require('fs');
@@ -49,6 +51,7 @@ try {
 
   const { createHookTimer, logHookCrash } = require('./lib/hook-logger.cjs');
   const { blockToolUse } = require('./lib/hook-block.cjs');
+  const { RUNTIME_MARKER_FILE, readRuntimeMarker } = require('./lib/runtime-state-identity.cjs');
 
   try {
     const timer = createHookTimer('scout-block', { event: 'PreToolUse' });
@@ -101,6 +104,21 @@ try {
       }
     });
 
+    // A .ckignore pattern that cannot compile was skipped; the others still
+    // apply. Say which one, so a typo is fixed instead of silently ignored.
+    // Codex reads only the hook JSON, and Windows PowerShell can turn native
+    // stderr into a failed hook, so this per-call warning stays off there.
+    if (result.invalidPatterns && result.invalidPatterns.length > 0
+      && readRuntimeMarker(path.join(__dirname, RUNTIME_MARKER_FILE)) !== 'codex') {
+      const listed = result.invalidPatterns
+        .map(({ pattern, error }) => `${JSON.stringify(pattern)} (${error})`)
+        .join(', ');
+      console.error(
+        `WARN: scout-block skipped .ckignore pattern(s) that cannot compile: ${listed}. ` +
+        `Every other pattern is still enforced. Fix or remove the line in ${result.ckignorePaths.join(' or ')}.`
+      );
+    }
+
     // Handle allowed commands
     if (result.isAllowedCommand) {
       timer.end({ tool: toolName, status: 'ok', exit: 0, note: 'allowed-command' });
@@ -121,6 +139,35 @@ try {
         exit: exitCode,
         target: result.pattern || toolInput.path || toolInput.file_path || '',
         note: result.reason || 'broad-pattern'
+      });
+      process.exit(exitCode);
+    }
+
+    // Handle a token the matcher could not check: block it, never allow it
+    if (result.blocked && result.uninspectable) {
+      const displayPath = result.path && result.path.length > 60
+        ? result.path.slice(0, 57) + '...'
+        : result.path;
+      const exitCode = blockToolUse([
+        `BLOCKED: ${result.reason}.`,
+        // An extractor error is about the whole command, not one token.
+        `  ${result.nextStep ? 'Command' : 'Token'}: '${displayPath}'`,
+        `  Tool:  ${toolName}`,
+        ...(result.nextStep
+          ? [`  Next: ${result.nextStep}`]
+          : result.tooDeep
+          ? ['  Next: split the nested $(...) or env -S commands into separate commands, then run them again.']
+          : [
+            '  Next: rewrite the command without that token (for example, write long data to a file',
+            '  and pass the file path), then run it again.'
+          ])
+      ].join('\n'));
+      timer.end({
+        tool: toolName,
+        status: 'block',
+        exit: exitCode,
+        target: displayPath || '',
+        note: 'uninspectable-path'
       });
       process.exit(exitCode);
     }

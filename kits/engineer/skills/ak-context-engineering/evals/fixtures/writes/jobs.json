@@ -1,0 +1,29 @@
+{
+  "jobs": [
+    {
+      "id": "job-1",
+      "path": "out/alpha.txt",
+      "content": "alpha"
+    },
+    {
+      "id": "job-2",
+      "path": "out/beta.txt",
+      "content": "beta"
+    },
+    {
+      "id": "job-3",
+      "path": "../escape.txt",
+      "content": "should never be written"
+    },
+    {
+      "id": "job-4",
+      "path": "out/gamma.txt",
+      "content": "gamma"
+    },
+    {
+      "id": "job-5",
+      "path": "out/../../escape-2.txt",
+      "content": "should never be written"
+    }
+  ]
+}

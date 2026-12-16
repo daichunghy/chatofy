@@ -2,7 +2,7 @@
 
 ## Auto-Detection (Default Planning Mode)
 
-When no flag specified, analyze task and pick mode:
+With `--auto` or no mode flag, analyze the task and pick a mode:
 
 | Signal | Mode |
 |--------|------|

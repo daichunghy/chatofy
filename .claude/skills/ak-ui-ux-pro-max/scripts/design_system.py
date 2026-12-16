@@ -16,8 +16,16 @@ Usage:
 import csv
 import json
 import os
+import re
 from datetime import datetime
 from pathlib import Path
+import sys
+
+# `python3 -I` drops the script folder from sys.path; keep sibling imports working.
+_SCRIPT_DIR = str(Path(__file__).resolve().parent)
+if _SCRIPT_DIR not in sys.path:
+    sys.path.insert(0, _SCRIPT_DIR)
+
 from core import search, DATA_DIR
 
 
@@ -33,12 +41,124 @@ SEARCH_CONFIG = {
 }
 
 
+# Palette roles read from colors.csv: (key, CSV column, label, CSS variable, fallback).
+# The fallbacks are the SaaS (General) palette, so every on-pair keeps 4.5:1 when
+# no palette matches.
+PALETTE_ROLES = [
+    ("primary", "Primary", "Primary", "--color-primary", "#2563EB"),
+    ("on_primary", "On Primary", "On Primary", "--color-on-primary", "#FFFFFF"),
+    ("secondary", "Secondary", "Secondary", "--color-secondary", "#3B82F6"),
+    ("on_secondary", "On Secondary", "On Secondary", "--color-on-secondary", "#000000"),
+    ("cta", "Accent", "CTA/Accent", "--color-cta", "#EA580C"),
+    ("on_cta", "On Accent", "On CTA/Accent", "--color-on-cta", "#000000"),
+    ("background", "Background", "Background", "--color-background", "#F8FAFC"),
+    ("text", "Foreground", "Text", "--color-text", "#1E293B"),
+    ("card", "Card", "Card", "--color-card", "#FFFFFF"),
+    ("card_foreground", "Card Foreground", "Card Text", "--color-card-foreground", "#1E293B"),
+    ("muted", "Muted", "Muted", "--color-muted", "#E9EFF8"),
+    ("muted_foreground", "Muted Foreground", "Muted Text", "--color-muted-foreground", "#475569"),
+    ("border", "Border", "Border", "--color-border", "#E2E8F0"),
+    ("destructive", "Destructive", "Destructive", "--color-destructive", "#DC2626"),
+    ("on_destructive", "On Destructive", "On Destructive", "--color-on-destructive", "#FFFFFF"),
+    ("ring", "Ring", "Focus Ring", "--color-ring", "#2563EB"),
+]
+
+_TOKEN_LABELS = {
+    "contrast-text-4.5": "4.5:1 text contrast",
+    "keyboard": "keyboard access",
+    "visible-focus": "visible focus",
+    "reduced-motion": "reduced-motion support",
+}
+
+
+def _slug(name: str) -> str:
+    """Slug a style name the way upstream style IDs are formed."""
+    return re.sub(r"[^a-z0-9]+", "-", name.lower().replace("&", "and")).strip("-")
+
+
+def palette_colors(row: dict) -> dict:
+    """Map a colors.csv row to design-system color keys, with fallbacks."""
+    colors = {key: (row.get(col) or default) for key, col, _, _, default in PALETTE_ROLES}
+    colors["notes"] = row.get("Notes", "")
+    return colors
+
+
+def readable_token(value: str) -> str:
+    """Render a style token like ``cost:moderate|drivers:animation,blur`` for people.
+
+    Only known style-token fields are parsed; ordinary text is returned unchanged.
+    """
+    if not value or ":" not in value:
+        return value or ""
+    fields = {}
+    for part in value.split("|"):
+        key, sep, val = part.partition(":")
+        if not sep or key.strip() not in {"cost", "risk", "drivers", "requires"}:
+            return value
+        fields[key.strip()] = [v.strip() for v in val.split(",") if v.strip()]
+    level_key = next((k for k in ("cost", "risk") if fields.get(k)), None)
+    if level_key is None and any(fields.get(k) for k in ("drivers", "requires")):
+        level_key = next((k for k in ("cost", "risk") if k in fields), None)
+    text = ""
+    if level_key:
+        level = " ".join(fields.pop(level_key))
+        # A bare key with no level ("cost:") says nothing on its own.
+        text = f"{level.capitalize()} {level_key}" if level else ""
+    extras = []
+    for key, items in fields.items():
+        items = [_TOKEN_LABELS.get(i, i.replace("-", " ")) for i in items if i != "none"]
+        if items:
+            extras.append(f"{key}: {', '.join(items)}" if key != "drivers" else ", ".join(items))
+    if extras:
+        text = f"{text} ({'; '.join(extras)})" if text else "; ".join(extras)
+    return text or value
+
+
+# Acronyms that occur as words of ui-reasoning.csv constraint IDs.
+_CONSTRAINT_ACRONYMS = frozenset({
+    "3d", "aaa", "ats", "cfp", "cta", "doi", "eta", "pdf", "pi", "pr", "qr",
+    "roi", "toc", "ui", "ux", "wcag",
+})
+
+
 # ============ DESIGN SYSTEM GENERATOR ============
 class DesignSystemGenerator:
     """Generates design system recommendations from aggregated searches."""
 
     def __init__(self):
         self.reasoning_data = self._load_reasoning()
+        self.style_names = self._load_style_names()
+
+    def _load_style_names(self) -> dict:
+        """Map style ID slugs (``minimalism-and-swiss-style``) to style names."""
+        filepath = DATA_DIR / "styles.csv"
+        if not filepath.exists():
+            return {}
+        with open(filepath, 'r', encoding='utf-8') as f:
+            return {_slug(r["Style Category"]): r["Style Category"]
+                    for r in csv.DictReader(f) if r.get("Style Category")}
+
+    def _resolve_rule_ref(self, ref: str) -> str:
+        """Resolve a typed decision-rule ID (``style:…``, ``mode:…``, ``constraint:…``)."""
+        kind, sep, value = ref.partition(":")
+        if not sep:
+            return ref
+        if kind == "style":
+            return f"Style: {self.style_names.get(value, value)}"
+        if kind == "constraint":
+            words = [word.upper() if word in _CONSTRAINT_ACRONYMS else word
+                     for word in re.sub(r"(?<![^-])a-z(?![^-])", "A–Z", value).split("-")]
+            return f"Constraint: {' '.join(words)}"
+        return f"{kind.capitalize()}: {value}"
+
+    def _resolve_decision_rules(self, raw: dict) -> dict:
+        """Turn ``{"if_mobile": ["constraint:…"]}`` into readable, resolved entries."""
+        resolved = {}
+        for condition, refs in raw.items():
+            refs = refs if isinstance(refs, list) else [refs]
+            resolved[condition] = [self._resolve_rule_ref(r.strip()) for r in refs
+                                   if isinstance(r, str) and r.strip()]
+        return resolved
 
     def _load_reasoning(self) -> list:
         """Load reasoning rules from CSV."""
@@ -104,9 +224,13 @@ class DesignSystemGenerator:
         # Parse decision rules JSON
         decision_rules = {}
         try:
-            decision_rules = json.loads(rule.get("Decision_Rules", "{}"))
+            decision_rules = json.loads(rule.get("Decision_Rules") or "{}")
         except json.JSONDecodeError:
             pass
+        if isinstance(decision_rules, dict):
+            decision_rules = self._resolve_decision_rules(decision_rules)
+        else:
+            decision_rules = {}
 
         return {
             "pattern": rule.get("Recommended_Pattern", ""),
@@ -210,17 +334,10 @@ class DesignSystemGenerator:
                 "effects": style_effects,
                 "keywords": best_style.get("Keywords", ""),
                 "best_for": best_style.get("Best For", ""),
-                "performance": best_style.get("Performance", ""),
-                "accessibility": best_style.get("Accessibility", "")
+                "performance": readable_token(best_style.get("Performance", "")),
+                "accessibility": readable_token(best_style.get("Accessibility", ""))
             },
-            "colors": {
-                "primary": best_color.get("Primary (Hex)", "#2563EB"),
-                "secondary": best_color.get("Secondary (Hex)", "#3B82F6"),
-                "cta": best_color.get("CTA (Hex)", "#F97316"),
-                "background": best_color.get("Background (Hex)", "#F8FAFC"),
-                "text": best_color.get("Text (Hex)", "#1E293B"),
-                "notes": best_color.get("Notes", "")
-            },
+            "colors": palette_colors(best_color),
             "typography": {
                 "heading": best_typography.get("Heading Font", "Inter"),
                 "body": best_typography.get("Body Font", "Inter"),
@@ -234,6 +351,13 @@ class DesignSystemGenerator:
             "decision_rules": reasoning.get("decision_rules", {}),
             "severity": reasoning.get("severity", "MEDIUM")
         }
+
+
+def decision_rule_entries(design_system: dict):
+    """Yield human-readable conditions and their nonempty resolved actions."""
+    for condition, actions in (design_system.get("decision_rules") or {}).items():
+        if actions:
+            yield condition.replace("_", " ").capitalize(), actions
 
 
 # ============ OUTPUT FORMATTERS ============
@@ -301,16 +425,15 @@ def format_ascii_box(design_system: dict) -> str:
             lines.append(line.ljust(BOX_WIDTH) + "|")
     if style.get("performance") or style.get("accessibility"):
         perf_a11y = f"Performance: {style.get('performance', '')} | Accessibility: {style.get('accessibility', '')}"
-        lines.append(f"|     {perf_a11y}".ljust(BOX_WIDTH) + "|")
+        for line in wrap_text(perf_a11y, "|     ", BOX_WIDTH):
+            lines.append(line.ljust(BOX_WIDTH) + "|")
     lines.append("|" + " " * BOX_WIDTH + "|")
 
     # Colors section
     lines.append("|  COLORS:".ljust(BOX_WIDTH) + "|")
-    lines.append(f"|     Primary:    {colors.get('primary', '')}".ljust(BOX_WIDTH) + "|")
-    lines.append(f"|     Secondary:  {colors.get('secondary', '')}".ljust(BOX_WIDTH) + "|")
-    lines.append(f"|     CTA:        {colors.get('cta', '')}".ljust(BOX_WIDTH) + "|")
-    lines.append(f"|     Background: {colors.get('background', '')}".ljust(BOX_WIDTH) + "|")
-    lines.append(f"|     Text:       {colors.get('text', '')}".ljust(BOX_WIDTH) + "|")
+    for key, _, label, _, _ in PALETTE_ROLES:
+        if colors.get(key):
+            lines.append(f"|     {label + ':':<16}{colors[key]}".ljust(BOX_WIDTH) + "|")
     if colors.get("notes"):
         for line in wrap_text(f"Notes: {colors.get('notes', '')}", "|     ", BOX_WIDTH):
             lines.append(line.ljust(BOX_WIDTH) + "|")
@@ -344,6 +467,20 @@ def format_ascii_box(design_system: dict) -> str:
             lines.append(line.ljust(BOX_WIDTH) + "|")
         lines.append("|" + " " * BOX_WIDTH + "|")
 
+    rules = list(decision_rule_entries(design_system))
+    if rules:
+        lines.append("|  DECISION RULES:".ljust(BOX_WIDTH) + "|")
+        for condition, actions in rules:
+            for line in wrap_text(condition + ":", "|     ", BOX_WIDTH):
+                lines.append(line.ljust(BOX_WIDTH) + "|")
+            for action in actions:
+                # Continuation lines indent under the bullet instead of repeating it.
+                for i, line in enumerate(wrap_text(action, "|         ", BOX_WIDTH)):
+                    if i == 0:
+                        line = "|       - " + line[len("|         "):]
+                    lines.append(line.ljust(BOX_WIDTH) + "|")
+        lines.append("|" + " " * BOX_WIDTH + "|")
+
     # Pre-Delivery Checklist section
     lines.append("|  PRE-DELIVERY CHECKLIST:".ljust(BOX_WIDTH) + "|")
     checklist_items = [
@@ -362,6 +499,19 @@ def format_ascii_box(design_system: dict) -> str:
     lines.append("+" + "-" * w + "+")
 
     return "\n".join(lines)
+
+
+def append_decision_rules(lines: list, design_system: dict, heading: str,
+                          separator: bool = False) -> None:
+    rules = list(decision_rule_entries(design_system))
+    if rules:
+        if separator:
+            lines.extend(["---", ""])
+        lines.extend([heading, ""])
+        for condition, actions in rules:
+            lines.append(f"- **{condition}:**")
+            lines.extend(f"  - {action}" for action in actions)
+        lines.append("")
 
 
 def format_markdown(design_system: dict) -> str:
@@ -403,13 +553,11 @@ def format_markdown(design_system: dict) -> str:
 
     # Colors section
     lines.append("### Colors")
-    lines.append(f"| Role | Hex |")
-    lines.append(f"|------|-----|")
-    lines.append(f"| Primary | {colors.get('primary', '')} |")
-    lines.append(f"| Secondary | {colors.get('secondary', '')} |")
-    lines.append(f"| CTA | {colors.get('cta', '')} |")
-    lines.append(f"| Background | {colors.get('background', '')} |")
-    lines.append(f"| Text | {colors.get('text', '')} |")
+    lines.append("| Role | Value |")
+    lines.append("|------|-------|")
+    for key, _, label, _, _ in PALETTE_ROLES:
+        if colors.get(key):
+            lines.append(f"| {label} | {colors[key]} |")
     if colors.get("notes"):
         lines.append(f"\n*Notes: {colors.get('notes', '')}*")
     lines.append("")
@@ -443,6 +591,8 @@ def format_markdown(design_system: dict) -> str:
         newline_bullet = '\n- '
         lines.append(f"- {anti_patterns.replace(' + ', newline_bullet)}")
         lines.append("")
+
+    append_decision_rules(lines, design_system, "### Decision Rules")
 
     # Pre-Delivery Checklist section
     lines.append("### Pre-Delivery Checklist")
@@ -545,6 +695,10 @@ def format_master_md(design_system: dict) -> str:
     pattern = design_system.get("pattern", {})
     style = design_system.get("style", {})
     colors = design_system.get("colors", {})
+    defaults = {key: default for key, _, _, _, default in PALETTE_ROLES}
+
+    def c(key: str) -> str:
+        return colors.get(key) or defaults[key]
     typography = design_system.get("typography", {})
     effects = design_system.get("key_effects", "")
     anti_patterns = design_system.get("anti_patterns", "")
@@ -556,7 +710,7 @@ def format_master_md(design_system: dict) -> str:
     # Logic header
     lines.append("# Design System Master File")
     lines.append("")
-    lines.append("> **LOGIC:** When building a specific page, first check `design-system/pages/[page-name].md`.")
+    lines.append("> **LOGIC:** When building a specific page, look for `[page-name].md` in the [page overrides](pages/) directory.")
     lines.append("> If that file exists, its rules **override** this Master file.")
     lines.append("> If not, strictly follow the rules below.")
     lines.append("")
@@ -576,13 +730,10 @@ def format_master_md(design_system: dict) -> str:
     # Color Palette
     lines.append("### Color Palette")
     lines.append("")
-    lines.append("| Role | Hex | CSS Variable |")
-    lines.append("|------|-----|--------------|")
-    lines.append(f"| Primary | `{colors.get('primary', '#2563EB')}` | `--color-primary` |")
-    lines.append(f"| Secondary | `{colors.get('secondary', '#3B82F6')}` | `--color-secondary` |")
-    lines.append(f"| CTA/Accent | `{colors.get('cta', '#F97316')}` | `--color-cta` |")
-    lines.append(f"| Background | `{colors.get('background', '#F8FAFC')}` | `--color-background` |")
-    lines.append(f"| Text | `{colors.get('text', '#1E293B')}` | `--color-text` |")
+    lines.append("| Role | Value | CSS Variable |")
+    lines.append("|------|-------|--------------|")
+    for key, _, label, css_var, default in PALETTE_ROLES:
+        lines.append(f"| {label} | `{colors.get(key) or default}` | `{css_var}` |")
     lines.append("")
     if colors.get("notes"):
         lines.append(f"**Color Notes:** {colors.get('notes', '')}")
@@ -642,8 +793,8 @@ def format_master_md(design_system: dict) -> str:
     lines.append("```css")
     lines.append("/* Primary Button */")
     lines.append(".btn-primary {")
-    lines.append(f"  background: {colors.get('cta', '#F97316')};")
-    lines.append("  color: white;")
+    lines.append(f"  background: {c('cta')};")
+    lines.append(f"  color: {c('on_cta')};")
     lines.append("  padding: 12px 24px;")
     lines.append("  border-radius: 8px;")
     lines.append("  font-weight: 600;")
@@ -658,9 +809,9 @@ def format_master_md(design_system: dict) -> str:
     lines.append("")
     lines.append("/* Secondary Button */")
     lines.append(".btn-secondary {")
-    lines.append(f"  background: transparent;")
-    lines.append(f"  color: {colors.get('primary', '#2563EB')};")
-    lines.append(f"  border: 2px solid {colors.get('primary', '#2563EB')};")
+    lines.append(f"  background: {c('secondary')};")
+    lines.append(f"  color: {c('on_secondary')};")
+    lines.append(f"  border: 1px solid {c('border')};")
     lines.append("  padding: 12px 24px;")
     lines.append("  border-radius: 8px;")
     lines.append("  font-weight: 600;")
@@ -675,7 +826,9 @@ def format_master_md(design_system: dict) -> str:
     lines.append("")
     lines.append("```css")
     lines.append(".card {")
-    lines.append(f"  background: {colors.get('background', '#FFFFFF')};")
+    lines.append(f"  background: {c('card')};")
+    lines.append(f"  color: {c('card_foreground')};")
+    lines.append(f"  border: 1px solid {c('border')};")
     lines.append("  border-radius: 12px;")
     lines.append("  padding: 24px;")
     lines.append("  box-shadow: var(--shadow-md);")
@@ -696,16 +849,21 @@ def format_master_md(design_system: dict) -> str:
     lines.append("```css")
     lines.append(".input {")
     lines.append("  padding: 12px 16px;")
-    lines.append("  border: 1px solid #E2E8F0;")
+    lines.append(f"  background: {c('background')};")
+    lines.append(f"  color: {c('text')};")
+    # Border is a decorative divider (often near 1:1); an input's outline is its
+    # only boundary, which needs 3:1 (WCAG 1.4.11). Foreground on Background is
+    # the one pair every palette keeps at 4.5:1, so it draws the outline.
+    lines.append(f"  border: 1px solid {c('text')};")
     lines.append("  border-radius: 8px;")
     lines.append("  font-size: 16px;")
     lines.append("  transition: border-color 200ms ease;")
     lines.append("}")
     lines.append("")
     lines.append(".input:focus {")
-    lines.append(f"  border-color: {colors.get('primary', '#2563EB')};")
-    lines.append("  outline: none;")
-    lines.append(f"  box-shadow: 0 0 0 3px {colors.get('primary', '#2563EB')}20;")
+    lines.append(f"  border-color: {c('ring')};")
+    lines.append(f"  outline: 2px solid {c('ring')};")
+    lines.append("  outline-offset: 2px;")
     lines.append("}")
     lines.append("```")
     lines.append("")
@@ -720,7 +878,8 @@ def format_master_md(design_system: dict) -> str:
     lines.append("}")
     lines.append("")
     lines.append(".modal {")
-    lines.append("  background: white;")
+    lines.append(f"  background: {c('card')};")
+    lines.append(f"  color: {c('card_foreground')};")
     lines.append("  border-radius: 16px;")
     lines.append("  padding: 32px;")
     lines.append("  box-shadow: var(--shadow-xl);")
@@ -780,6 +939,8 @@ def format_master_md(design_system: dict) -> str:
     lines.append("- ❌ **Invisible focus states** — Focus states must be visible for a11y")
     lines.append("")
     
+    append_decision_rules(lines, design_system, "## Decision Rules", separator=True)
+
     # Pre-Delivery Checklist
     lines.append("---")
     lines.append("")
@@ -819,7 +980,7 @@ def format_page_override_md(design_system: dict, page_name: str, page_query: str
     lines.append(f"> **Generated:** {timestamp}")
     lines.append(f"> **Page Type:** {page_overrides.get('page_type', 'General')}")
     lines.append("")
-    lines.append("> ⚠️ **IMPORTANT:** Rules in this file **override** the Master file (`design-system/MASTER.md`).")
+    lines.append("> ⚠️ **IMPORTANT:** Rules in this file **override** the [Master file](../MASTER.md).")
     lines.append("> Only deviations from the Master are documented here. For all other rules, refer to the Master.")
     lines.append("")
     lines.append("---")

@@ -47,9 +47,16 @@ function execGit(args, cwd) {
 
 function providerHome(context, environment = process.env) {
   const home = environment.HOME || environment.USERPROFILE || os.homedir();
-  const candidate = context.runtime === 'codex'
-    ? environment.CODEX_HOME || path.join(home, '.codex')
-    : environment.AGENTKIT_CLAUDE_HOME || path.join(home, '.claude');
+  let candidate;
+  if (context.runtime === 'codex') {
+    candidate = environment.CODEX_HOME || path.join(home, '.codex');
+  } else if (context.runtime === 'omp') {
+    // Same order AgentKit uses to resolve the global omp root.
+    candidate = environment.AGENTKIT_OMP_HOME || environment.OMP_HOME
+      || environment.PI_CODING_AGENT_DIR || path.join(home, '.omp', 'agent');
+  } else {
+    candidate = environment.AGENTKIT_CLAUDE_HOME || path.join(home, '.claude');
+  }
   try {
     return fs.realpathSync.native(candidate);
   } catch {
@@ -116,7 +123,8 @@ function ownedTranscriptPath(context, candidate, environment = process.env) {
       if (basename !== `${context.normalizedSessionId}.jsonl`) return null;
     } else {
       const sessionsRoot = path.join(root, 'sessions');
-      const expectedSuffix = `-${context.normalizedSessionId}.jsonl`;
+      // Codex names transcripts `rollout-<time>-<id>.jsonl`; omp `<time>_<id>.jsonl`.
+      const expectedSuffix = `${context.runtime === 'omp' ? '_' : '-'}${context.normalizedSessionId}.jsonl`;
       if (!pathContains(sessionsRoot, resolved)) return null;
       if (basename !== `${context.normalizedSessionId}.jsonl` && !basename.endsWith(expectedSuffix)) return null;
       if (!codexTranscriptMatchesProject(context, resolved)) return null;

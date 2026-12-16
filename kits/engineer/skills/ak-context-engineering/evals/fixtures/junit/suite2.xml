@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="suite2">
+    <testcase classname="suite2" name="test_case_2_00"/>
+    <testcase classname="suite2" name="test_case_2_01"/>
+    <testcase classname="suite2" name="test_case_2_02"/>
+    <testcase classname="suite2" name="test_case_2_03"/>
+    <testcase classname="suite2" name="test_case_2_04"><skipped/></testcase>
+    <testcase classname="suite2" name="test_case_2_05"/>
+    <testcase classname="suite2" name="test_case_2_06"><failure message="assert">boom</failure></testcase>
+    <testcase classname="suite2" name="test_case_2_07"/>
+    <testcase classname="suite2" name="test_case_2_08"/>
+    <testcase classname="suite2" name="test_case_2_09"/>
+    <testcase classname="suite2" name="test_case_2_10"/>
+    <testcase classname="suite2" name="test_case_2_11"/>
+    <testcase classname="suite2" name="test_case_2_12"><failure message="assert">boom</failure></testcase>
+    <testcase classname="suite2" name="test_case_2_13"/>
+    <testcase classname="suite2" name="test_case_2_14"/>
+    <testcase classname="suite2" name="test_case_2_15"/>
+    <testcase classname="suite2" name="test_case_2_16"/>
+    <testcase classname="suite2" name="test_case_2_17"/>
+    <testcase classname="suite2" name="test_case_2_18"><failure message="assert">boom</failure></testcase>
+    <testcase classname="suite2" name="test_case_2_19"/>
+    <testcase classname="suite2" name="test_case_2_20"/>
+    <testcase classname="suite2" name="test_case_2_21"/>
+    <testcase classname="suite2" name="test_case_2_22"/>
+    <testcase classname="suite2" name="test_case_2_23"/>
+    <testcase classname="suite2" name="test_case_2_24"/>
+    <testcase classname="suite2" name="test_case_2_25"/>
+    <testcase classname="suite2" name="test_case_2_26"><error message="crash">trace</error></testcase>
+    <testcase classname="suite2" name="test_case_2_27"/>
+    <testcase classname="suite2" name="test_case_2_28"/>
+    <testcase classname="suite2" name="test_case_2_29"/>
+</testsuite>

@@ -1,6 +1,6 @@
 # Composition basics
 
-<!-- verified against hyperframes @ 0.8.77 docs/reference/html-schema.mdx on 2026-09-26 -->
+<!-- verified against hyperframes @ 0.10.11 docs/reference/html-schema.mdx on 2026-12-04 -->
 
 A HyperFrames composition is a plain HTML file. Timing and sizing are
 expressed as `data-*` attributes on the composition root and its timed child
@@ -26,9 +26,24 @@ elements — there is no separate scene-graph or timeline file to keep in sync.
 | `data-track-index` | No | Studio timeline lane, display only. The render never reads it and it does not control paint order — use CSS `z-index` for layering. |
 | `class="clip"` | Recommended | Layout/tooling convention; the shared `.clip` rule supplies the full-frame box. Visibility is keyed off `data-start`/`data-duration`, not the class. |
 
-Media and nesting attributes (`data-media-start`, `data-volume`,
-`data-has-audio`, `data-composition-src`, variables) are covered in the
-upstream [HTML schema reference](https://hyperframes.heygen.com/reference/html-schema).
+## Media offsets: `data-media-start` vs `data-playback-start`
+
+These two names are read by different consumers and are **not** interchangeable:
+
+- `data-media-start` — read by the timing compiler, the HTML parser,
+  `hyperframes validate` (audio only) and the engine's audio mixer (it becomes
+  FFmpeg `-ss`).
+- `data-playback-start` (falls back to `data-media-start`) — read by the runtime
+  player, the browser editor (which writes it) and `hyperframes snapshot`.
+
+Rule of thumb: **`<video>` / `<audio>` → `data-media-start`**; **nested
+composition → `data-playback-start`**. A `<video>` authored with only
+`data-playback-start` renders a trimmed picture over untrimmed audio, because the
+mixer never sees it.
+
+Media and nesting attributes (`data-volume`, `data-has-audio`,
+`data-composition-src`, variables) are covered in the upstream
+[HTML schema reference](https://hyperframes.heygen.com/reference/html-schema).
 Run `hyperframes lint` to catch malformed timing and missing attributes.
 
 ## Vertical 1080×1920 example

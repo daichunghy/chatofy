@@ -40,9 +40,11 @@ const AK_OPERATIONS = Object.freeze({
   // payload can never choose it.
   'self-improve-record-claude-code': Object.freeze(['skills', 'self-improve', 'record', '--runtime', 'claude-code', '--json']),
   'self-improve-record-codex': Object.freeze(['skills', 'self-improve', 'record', '--runtime', 'codex', '--json']),
+  'self-improve-record-omp': Object.freeze(['skills', 'self-improve', 'record', '--runtime', 'omp', '--json']),
   // The next-session nudge, frozen per runtime like the recorder.
   'self-improve-nudge-claude-code': Object.freeze(['skills', 'self-improve', 'nudge', '--runtime', 'claude-code', '--json']),
-  'self-improve-nudge-codex': Object.freeze(['skills', 'self-improve', 'nudge', '--runtime', 'codex', '--json'])
+  'self-improve-nudge-codex': Object.freeze(['skills', 'self-improve', 'nudge', '--runtime', 'codex', '--json']),
+  'self-improve-nudge-omp': Object.freeze(['skills', 'self-improve', 'nudge', '--runtime', 'omp', '--json'])
 });
 
 let cachedBinary;

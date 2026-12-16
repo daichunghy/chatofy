@@ -26,6 +26,11 @@ if sys.platform == 'win32':
 
 from anthropic import Anthropic
 
+# `python3 -I` drops the script folder from sys.path; keep sibling imports working.
+_SCRIPT_DIR = str(Path(__file__).resolve().parent)
+if _SCRIPT_DIR not in sys.path:
+    sys.path.insert(0, _SCRIPT_DIR)
+
 from connections import create_connection
 
 EVALUATION_PROMPT = """You are an AI assistant with access to tools.

@@ -21,6 +21,11 @@ import re
 import sys
 from pathlib import Path
 
+# `python3 -I` drops the script folder from sys.path; keep sibling imports working.
+_SCRIPT_DIR = str(Path(__file__).resolve().parent)
+if _SCRIPT_DIR not in sys.path:
+    sys.path.insert(0, _SCRIPT_DIR)
+
 from encoding_utils import configure_utf8_console, read_text_utf8
 from frontmatter_validation import MissingDependencyError, parse_frontmatter, metadata_errors
 from resource_validation import contained_file, validate_resources

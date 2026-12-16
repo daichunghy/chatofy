@@ -9,7 +9,7 @@ next workflow.
   Self-contained: inline CSS and JavaScript, no build step, no network-required
   assets, safe to open directly from disk. Keep it accessible, responsive, and
   reduced-motion friendly.
-- Include the contract fields, including Trade-offs and Better approaches when present, the compared approaches with trade-offs, the
+- Include the contract fields, including Trade-offs, Better approaches and Unverified when present, the compared approaches with trade-offs, the
   recommendation and its rationale, and any unresolved risks or questions.
 - **Implementation workflow diagram (required):** render at least one inline
   diagram (HTML/CSS/SVG) that visualizes what the chosen direction will build

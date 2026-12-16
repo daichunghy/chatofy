@@ -53,12 +53,12 @@ Activate interactive walkthroughs via `/flow [type]`:
 ## Output Formats & HTML Mirror (`--format html`)
 
 Every `/report`, `/brief`, and `/case` auto-saves two files to disk:
-1. Markdown report: `CTI-REPORT-<CASE-ID>-<YYYY-MM-DD>.md`
-2. Word document: `CTI-REPORT-<CASE-ID>-<YYYY-MM-DD>.docx`
+1. Markdown report: `<YYYY-MM-DD>-CTI-REPORT-<CASE-ID>.md`
+2. Word document: `<YYYY-MM-DD>-CTI-REPORT-<CASE-ID>.docx`
 
 ### HTML Output Mode (`--format html`)
 
-When `--format html` is specified, generate a self-contained, offline editorial HTML mirror (`CTI-REPORT-<CASE-ID>-<YYYY-MM-DD>.html`):
+When `--format html` is specified, generate a self-contained, offline editorial HTML mirror (`<YYYY-MM-DD>-CTI-REPORT-<CASE-ID>.html`):
 
 - Follow the shared HTML composition contract in `../ak-preview/references/html-skill-composition.md` and `references/html-mirror.md`:
   1. Activate `ak-frontend-design` first for layout, typography, responsive containers, and dark/light styling.

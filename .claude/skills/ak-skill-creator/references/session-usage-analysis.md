@@ -44,12 +44,25 @@ Read `limitations` in the output before interpreting numbers.
 python scripts/session_usage.py --session latest
 ```
 
-`--session` takes `latest` (the newest transcript of the project at the working
-directory or its nearest ancestor that has one), a session id or prefix, or a
-transcript path. It prints one session's inventory: each skill it touched with
+`--session` takes `latest`, a session id or prefix, or a transcript path. Inside
+Claude Code, `latest` is the running session (`CLAUDE_CODE_SESSION_ID`); when its
+transcript is not under the Claude root (for example a per-profile config home),
+the script exits 1 naming the root it searched, so pass `--root
+claude-code=<config dir>/projects` or the transcript path. Elsewhere `latest` is the
+running omp session, or else the newest transcript of the project at the working
+directory or its nearest ancestor; stderr names the transcript and the project
+directory chosen that way, and warns when that directory is not the project at the
+working directory (its git top level, so a linked worktree is its own project).
+Run the script by its path from the project directory, never after `cd` into
+`scripts/`. It prints one session's inventory: each skill it touched with
 `triggers` (`user` slash or `$mention`, `model` skill call or Codex `SKILL.md` read),
 the skill files named in tool arguments, and `invoked`, which is false for a skill
-that only appears in paths, such as one edited as source. Session-wide turns,
+that only appears in paths, such as one edited as source. A Claude Code slash
+command counts as a skill when its load line names a `skills/` folder, when the
+runtime tagged later turns with it (`attributionSkill`), or when a skill of that
+name is installed in the user or project skill folders (a plugin skill counts
+only for a namespaced or `ak-` name); other slash commands are treated as
+built-ins and dropped. Session-wide turns,
 tokens, tool calls, errors and duplicate calls by tool, compactions and
 interruptions come with it. Same privacy rules as above; `--root` and `--runtime`
 apply.

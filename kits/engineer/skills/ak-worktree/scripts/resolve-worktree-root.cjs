@@ -190,21 +190,49 @@ function resolveScopeValue(scope, gitRoot, rawValue, warnings) {
   return rooted ? value : resolveRelativeValue(scope, gitRoot, value, warnings);
 }
 
+const RELATIVE_HOME_WARNING =
+  'AGENTKIT_HOME is not an absolute path, so the user-scope config.yaml is skipped. ' +
+  'Set AGENTKIT_HOME to an absolute path, or unset it to use ~/.agentkit.';
+
+// Matches the ak CLI: on Windows only a drive-letter or UNC path is absolute.
+function isAbsoluteHome(value) {
+  if (process.platform === 'win32') return /^[A-Za-z]:[\\/]|^[\\/]{2}[^\\/]/.test(value);
+  return path.isAbsolute(value);
+}
+
+/**
+ * The AgentKit home as the ak CLI resolves it: a non-empty `$AGENTKIT_HOME`,
+ * otherwise `<os-home>/.agentkit`. A relative `$AGENTKIT_HOME` is refused
+ * (null plus a warning) instead of resolving against the working directory,
+ * which would let a project supply user-scope config.
+ * @returns {{agentkitHome: string|null, warning: string|null}}
+ */
+function agentkitHomeFromEnv() {
+  const override = process.env.AGENTKIT_HOME;
+  if (override) {
+    return isAbsoluteHome(override)
+      ? { agentkitHome: override, warning: null }
+      : { agentkitHome: null, warning: RELATIVE_HOME_WARNING };
+  }
+  const homeDir = process.env.HOME || process.env.USERPROFILE || os.homedir();
+  return { agentkitHome: path.join(homeDir, '.agentkit'), warning: null };
+}
+
 /**
  * @param {object} options
  * @param {string} options.gitRoot repo root a relative worktree.root resolves from
- * @param {string} options.agentkitHome the AgentKit home directory holding the
- *   user-scope config.yaml — `$AGENTKIT_HOME` when set, otherwise
- *   `<os-home>/.agentkit`. The caller resolves this (mirroring every other
- *   AGENTKIT_HOME-aware reader in the repo) so this module never guesses at
- *   an override it cannot see.
+ * @param {string|null} options.agentkitHome the AgentKit home directory holding
+ *   the user-scope config.yaml — `$AGENTKIT_HOME` when set, otherwise
+ *   `<os-home>/.agentkit`. The caller resolves this (see agentkitHomeFromEnv)
+ *   so this module never guesses at an override it cannot see. null skips the
+ *   user-scope config.
  * @returns {{root: string|null, source: 'project'|'user'|null, warnings: string[]}}
  */
 function resolveWorktreeRoot({ gitRoot, agentkitHome }) {
   const warnings = [];
 
   const projectConfig = readYamlFile(path.join(gitRoot, '.agentkit', 'config.yaml'));
-  const userConfig = readYamlFile(path.join(agentkitHome, 'config.yaml'));
+  const userConfig = agentkitHome ? readYamlFile(path.join(agentkitHome, 'config.yaml')) : {};
 
   const projectRaw = isPlainObject(projectConfig.worktree) ? projectConfig.worktree.root : undefined;
   const projectResolved = resolveScopeValue('project', gitRoot, projectRaw, warnings);
@@ -246,11 +274,11 @@ function main() {
   }
 
   const gitRoot = path.resolve(values['git-root']);
-  const homeDir = process.env.HOME || process.env.USERPROFILE || os.homedir();
-  const agentkitHome = values['agentkit-home']
-    ? path.resolve(values['agentkit-home'])
-    : (process.env.AGENTKIT_HOME || path.join(homeDir, '.agentkit'));
-  const resolved = resolveWorktreeRoot({ gitRoot, agentkitHome });
+  const fromEnv = values['agentkit-home']
+    ? { agentkitHome: path.resolve(values['agentkit-home']), warning: null }
+    : agentkitHomeFromEnv();
+  const resolved = resolveWorktreeRoot({ gitRoot, agentkitHome: fromEnv.agentkitHome });
+  if (fromEnv.warning) resolved.warnings.unshift(fromEnv.warning);
   console.log(values.json ? JSON.stringify(resolved, null, 2) : JSON.stringify(resolved));
 }
 
@@ -263,4 +291,4 @@ if (require.main === module) {
   }
 }
 
-module.exports = { resolveWorktreeRoot, isRootedWorktreeRootValue };
+module.exports = { resolveWorktreeRoot, isRootedWorktreeRootValue, agentkitHomeFromEnv };

@@ -36,7 +36,8 @@ You are fully autonomous. HARD RULES:
 1. **Reframe** — restate the real question behind the prompt: problem,
    requirements, goals, non-goals, constraints. Callers often ask about a
    solution when the decision is one level up.
-2. **Scout** — ground the advice in this repo before opining: Glob/Grep/Read
+2. **Scout** — ground the advice in this repo before opining: search (Glob/Grep,
+   or `rg`/`find` through the shell where those tools are absent) and Read
    the relevant code, docs, and plans; use `Task(Explore)` for broad scans.
    Verify every load-bearing claim against actual code (`file:line`), not from
    memory.
@@ -76,10 +77,10 @@ TL;DR, What to do, What to avoid, Assumptions. Write complete sentences; keep it
 
 ## Runtime note
 
-Claude Code (subscription / OAuth) runs Kongming on `fable` (Claude Fable 5).
-The Codex adapter keeps that portable frontmatter unchanged while emitting a
-Codex-only `gpt-6-astra` model override with `low` reasoning effort. Cursor
-maps `fable` to `claude-fable-5-high`. Workflow skills' `--advice` mode loads
-`ak-brainstorm/references/advisory-supervision.md` for host detection when the
-delegate call needs an explicit model. Other runtimes may omit `fable` and use
-their default model — still follow this protocol, and say so in your output.
+Claude Code (subscription / OAuth) runs Kongming on `fable`. The Codex and
+Cursor adapters resolve the model for the installed agent. Use the model from
+the installed agent file when the host needs an explicit model ID. Workflow skills'
+`--advice` mode loads `ak-brainstorm/references/advisory-supervision.md` for
+host detection when the delegate call needs an explicit model. Other runtimes
+may omit `fable` and use their default model — still follow this protocol, and
+say so in your output.

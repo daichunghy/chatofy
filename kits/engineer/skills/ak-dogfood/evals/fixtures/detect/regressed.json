@@ -3,20 +3,24 @@
     "ak features list --json": {
       "exit": 0,
       "stdout": {
-        "features": [
-          {
-            "name": "skill_store",
-            "enabled": true
-          },
-          {
-            "name": "skill_overlays",
-            "enabled": true
-          },
-          {
-            "name": "skillx",
-            "enabled": false
-          }
-        ]
+        "schema_version": 1,
+        "kind": "features.list",
+        "data": {
+          "features": [
+            {
+              "name": "skill_store",
+              "enabled": true
+            },
+            {
+              "name": "skill_overlays",
+              "enabled": true
+            },
+            {
+              "name": "skillx",
+              "enabled": false
+            }
+          ]
+        }
       }
     },
     "ak skills kit status --json": {
@@ -36,7 +40,7 @@
         ]
       }
     },
-    "ak skills improve --help": {
+    "ak skills improve <skill> --runtime <runtime> --session <id> --dry-run": {
       "exit": 0
     },
     "ak skills evolution evaluate <candidateId>": {

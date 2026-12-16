@@ -1,0 +1,66 @@
+{
+ "cursor": "c80554a",
+ "items": [
+  {
+   "id": "inv-2-0",
+   "status": "open",
+   "amount_cents": 19374
+  },
+  {
+   "id": "inv-2-1",
+   "status": "paid",
+   "amount_cents": 31151
+  },
+  {
+   "id": "inv-2-2",
+   "status": "void",
+   "amount_cents": 29072
+  },
+  {
+   "id": "inv-2-3",
+   "status": "paid",
+   "amount_cents": 17868
+  },
+  {
+   "id": "inv-2-4",
+   "status": "open",
+   "amount_cents": 14779
+  },
+  {
+   "id": "inv-2-5",
+   "status": "void",
+   "amount_cents": 48669
+  },
+  {
+   "id": "inv-2-6",
+   "status": "void",
+   "amount_cents": 25967
+  },
+  {
+   "id": "inv-2-7",
+   "status": "void",
+   "amount_cents": 41033
+  },
+  {
+   "id": "inv-2-8",
+   "status": "open",
+   "amount_cents": 39557
+  },
+  {
+   "id": "inv-2-9",
+   "status": "open",
+   "amount_cents": 18095
+  },
+  {
+   "id": "inv-2-10",
+   "status": "paid",
+   "amount_cents": 32532
+  },
+  {
+   "id": "inv-2-11",
+   "status": "void",
+   "amount_cents": 12760
+  }
+ ],
+ "next": "ca8786c"
+}

@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="suite3">
+    <testcase classname="suite3" name="test_case_3_00"/>
+    <testcase classname="suite3" name="test_case_3_01"><skipped/></testcase>
+    <testcase classname="suite3" name="test_case_3_02"/>
+    <testcase classname="suite3" name="test_case_3_03"/>
+    <testcase classname="suite3" name="test_case_3_04"/>
+    <testcase classname="suite3" name="test_case_3_05"/>
+    <testcase classname="suite3" name="test_case_3_06"/>
+    <testcase classname="suite3" name="test_case_3_07"/>
+    <testcase classname="suite3" name="test_case_3_08"/>
+    <testcase classname="suite3" name="test_case_3_09"/>
+    <testcase classname="suite3" name="test_case_3_10"/>
+    <testcase classname="suite3" name="test_case_3_11"/>
+    <testcase classname="suite3" name="test_case_3_12"/>
+    <testcase classname="suite3" name="test_case_3_13"/>
+    <testcase classname="suite3" name="test_case_3_14"/>
+    <testcase classname="suite3" name="test_case_3_15"/>
+    <testcase classname="suite3" name="test_case_3_16"><failure message="assert">boom</failure></testcase>
+    <testcase classname="suite3" name="test_case_3_17"/>
+    <testcase classname="suite3" name="test_case_3_18"/>
+    <testcase classname="suite3" name="test_case_3_19"><skipped/></testcase>
+    <testcase classname="suite3" name="test_case_3_20"/>
+    <testcase classname="suite3" name="test_case_3_21"><skipped/></testcase>
+    <testcase classname="suite3" name="test_case_3_22"/>
+    <testcase classname="suite3" name="test_case_3_23"/>
+    <testcase classname="suite3" name="test_case_3_24"/>
+    <testcase classname="suite3" name="test_case_3_25"/>
+    <testcase classname="suite3" name="test_case_3_26"/>
+    <testcase classname="suite3" name="test_case_3_27"><error message="crash">trace</error></testcase>
+    <testcase classname="suite3" name="test_case_3_28"/>
+    <testcase classname="suite3" name="test_case_3_29"/>
+</testsuite>

@@ -1,18 +1,18 @@
 ---
 name: ak-xia
-description: "Extract, compare, port or adapt a feature from a GitHub or local repository into the current project."
-when_to_use: "Invoke to port another repo's feature; triggers: 'port from', 'clone feature from', 'like how X does it', 'xia'."
+description: "Extract, compare, port or adapt a feature from a GitHub or local repository into the current project, or observe a running app into a behavior spec."
+when_to_use: "Invoke to port another repo's feature; triggers: 'port from', 'clone feature from', 'like how X does it', 'study how app X does', 'xia'."
 category: workflow
 keywords: [port, extract, compare, feature, repo]
-argument-hint: "<github-url-or-owner/repo|local-path> [feature] [--compare|--copy|--improve|--port] [--auto|--fast]"
+argument-hint: "<github-url-or-owner/repo|local-path> [feature] [--compare|--copy|--improve|--port] [--observe <url-or-app>] [--auto|--fast]"
 metadata:
   author: agentkit
-  version: "1.0.1"
+  version: "1.2.0"
 ---
 
 # Xia
 
-Extract, analyze, and port features from any GitHub repository or local repo path into your project.
+Extract, analyze, and port features from any GitHub repository or local repo path into your project. When only the running app is available, observe it first and write the behavior spec the port is built against.
 
 Principles: understand before copy | challenge before implement | adapt, don't transplant
 
@@ -23,6 +23,7 @@ Not for: full project cloning (`ak-bootstrap`), simple file copy, or package ins
 
 ```text
 /ak-xia <github-url|owner/repo|local-path> [feature-description] [--compare|--copy|--improve|--port] [--auto|--fast]
+/ak-xia --observe <url-or-app> <behavior> [<github-url|owner/repo|local-path>] [--compare|--copy|--improve|--port]
 ```
 
 Modes:
@@ -30,6 +31,14 @@ Modes:
 - `--copy`: transplant with minimal changes
 - `--improve`: copy plus refactor for the local codebase
 - `--port`: rewrite idiomatically for the local stack (default)
+
+Observe:
+- `--observe <url-or-app>`: study a running web or desktop app as a black box
+  and write a behavior spec of scenarios (starting state, action, expected
+  observable result). Load `references/observe-running-app.md` and follow it
+  before any other phase. With `--compare`, finish with a report. For a port,
+  continue at Recon with the accepted spec and source repository, or hand the
+  accepted spec to `/ak-plan` if there is no source repository.
 
 Speed:
 - `--fast`: skip research and challenge phases, auto-approve
@@ -41,6 +50,7 @@ Intent detection:
 - "copy", "exact", or "as-is" -> `--copy`
 - "improve", "better", or "adapt" -> `--improve`
 - "port", "convert", or "rewrite" -> `--port`
+- a running app or URL to study, with no repository, or "behavior spec from" -> `--observe`
 - specific file/path URLs -> narrow the scope automatically
 
 ## Workflow
@@ -73,6 +83,11 @@ Output:
 - source manifest: repo or local path, branch or ref, resolved commit SHA when available, narrowed path scope
 - source map: key files, dependencies, patterns
 - local map: integration surface
+
+When the user supplies an accepted behavior spec (from `--observe` or any other
+source), use its scenarios to scope the source and local investigation. Trace each observable
+outcome to the code that produces it, and record intended differences and
+outcomes that still need verification.
 
 ### 2. Map
 
@@ -141,9 +156,15 @@ Delegate to `/ak-plan` with:
 - decision matrix
 - risk score
 - selected mode
+- behavior scenarios, when a spec was supplied
 
 Rules:
-- `--compare`: produce a comparison report only
+- `--compare`: produce a comparison report only; trace scenarios but do not
+  turn them into acceptance criteria
+- with a behavior spec in other modes: carry each scenario's starting state,
+  action and expected observable result into the plan's acceptance criteria,
+  and require verification after implementation to rerun them and report
+  skipped scenarios and deliberate differences
 - all other modes: produce an implementation plan with rollback strategy
 - `xia` is a front door, not a second orchestration stack. Keep planning and delivery ownership in `plan` and `cook`.
 
@@ -161,6 +182,7 @@ Plan ready at ./plans/<plan-dir>/plan.md. To implement, run /ak-cook <plan-path>
 ```
 
 The handoff must include:
+- behavior scenarios with their verification status, when provided
 - source manifest
 - source anatomy
 - dependency matrix
@@ -190,3 +212,4 @@ The handoff must include:
 ## Reference
 
 - `references/challenge-framework.md`
+- `references/observe-running-app.md`

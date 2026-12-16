@@ -397,7 +397,7 @@ async function main() {
 
   if (!env.ZERNIO_API_KEY) {
     console.error(
-      '[post-social] ZERNIO_API_KEY is not set. Set it via .agentkit/.env, ~/.agentkit/.env, process.env, or run `zernio auth:login` (see references/zernio-integration.md).'
+      '[post-social] ZERNIO_API_KEY is not set. Set it via .agentkit/.env, $AGENTKIT_HOME/.env (default ~/.agentkit/.env), process.env, or run `zernio auth:login` (see references/zernio-integration.md).'
     );
     process.exitCode = 1;
     return;

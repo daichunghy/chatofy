@@ -37,7 +37,7 @@ other's changes.
 
 ### Report Output
 - Save reports to `{CK_REPORTS_PATH}` (injected via hook, fallback: `plans/reports/`)
-- Naming: `{type}-{date}-{slug}.md` where type = your role (researcher, reviewer, debugger)
+- Naming: `{date}-{type}-{slug}.md` where type = your role (researcher, reviewer, debugger)
 - Lead with the outcome and write complete sentences; keep it short by selecting content. List unresolved questions at the end.
 
 ### Commit Messages

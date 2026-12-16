@@ -9,8 +9,8 @@ conventions (path resolution, naming, and markdown body standards):
   directory — or the injected `Report:` path from the `## Naming` section when
   the runtime provides one.
 - **Naming:** timestamped kebab-case per the naming convention, e.g.
-  `brainstorm-{YYMMDD-HHmm}-{slug}.md`.
-- **Body:** the report template — frontmatter, summary, the contract fields, including Trade-offs and Better approaches when present,
+  `{YYMMDD-HHmm}-brainstorm-{slug}.md`.
+- **Body:** the report template — frontmatter, summary, the contract fields, including Trade-offs, Better approaches and Unverified when present,
   options considered with trade-offs, recommendation, and unresolved
   questions last.
 

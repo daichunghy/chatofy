@@ -14,10 +14,10 @@ Every investigation automatically delivers structured intelligence reports.
 ## File Export Naming
 
 Reports auto-save to the case workspace:
-- `CTI-REPORT-<CASE-ID>-<YYYY-MM-DD>.md`
-- `CTI-REPORT-<CASE-ID>-<YYYY-MM-DD>.docx`
-- `CTI-REPORT-<CASE-ID>-<YYYY-MM-DD>.html` (when `--format html` is requested)
-- `CTI-REPORT-<CASE-ID>-<YYYY-MM-DD>.json`
+- `<YYYY-MM-DD>-CTI-REPORT-<CASE-ID>.md`
+- `<YYYY-MM-DD>-CTI-REPORT-<CASE-ID>.docx`
+- `<YYYY-MM-DD>-CTI-REPORT-<CASE-ID>.html` (when `--format html` is requested)
+- `<YYYY-MM-DD>-CTI-REPORT-<CASE-ID>.json`
 
 ## Confidence Scoring & Invariants
 

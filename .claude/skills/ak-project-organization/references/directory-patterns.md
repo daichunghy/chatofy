@@ -40,18 +40,18 @@ plans/
 │       ├── code-reviewer-report.md
 │       └── tester-report.md
 ├── reports/                         # Standalone agent reports
-│   └── {type}-{YYMMDD-HHmm}-{slug}.md
+│   └── {YYMMDD-HHmm}-{type}-{slug}.md
 ├── journals/                        # Historical session/event records
 │   └── {YYMMDD-HHmm}-{slug}.md
 ├── research/                        # Standalone research
-│   └── researcher-{YYMMDD-HHmm}-{topic}.md
+│   └── {YYMMDD-HHmm}-researcher-{topic}.md
 ├── templates/                       # Reusable plan templates
 │   └── {type}-template.md
 └── visuals/                         # Generated diagrams/previews
     └── {slug}.{ext}
 ```
 
-**Report type prefixes:** `scout-`, `researcher-`, `brainstorm-`, `code-reviewer-`, `tester-`, `debugger-`, `planner-`
+**Report types (after the date):** `scout`, `researcher`, `brainstorm`, `code-reviewer`, `tester`, `debugger`, `planner`
 
 **Rules:**
 - Plan folders always timestamped

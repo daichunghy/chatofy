@@ -1,0 +1,5 @@
+{
+  "service": "orders",
+  "retries": 4,
+  "timeout_ms": 2500
+}

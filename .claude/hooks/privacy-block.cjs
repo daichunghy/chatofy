@@ -32,6 +32,8 @@
  * Core logic lives in lib/privacy-checker.cjs.
  */
 
+// Under Grok Build, skip this Claude-compat copy when the Grok-native copy runs.
+try { require('./lib/grok-compat-duplicate-guard.cjs').exitIfGrokClaudeCompatDuplicate(__filename); } catch (_) { /* guard unavailable: run the hook */ }
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
@@ -97,14 +99,26 @@ function grantsDirectory(environment = process.env) {
 
 /**
  * Load the `.akignore` rules for the session directory. Any failure loads no
- * rules, so it can only keep a path guarded.
+ * rules, so it can only keep a path guarded, and `note` says why so a broken
+ * rule does not silently turn every skip off. The note names the cause and
+ * the file, never the contents of a path the rules match.
  */
-function loadAkignoreRules(cwd) {
+function loadAkignoreRules(cwd, note = () => {}) {
   try {
     return loadAkignore({ cwd });
-  } catch {
+  } catch (error) {
+    note(akignoreLoadWarning(error));
     return null;
   }
+}
+
+function akignoreLoadWarning(error) {
+  const reason = String((error && error.message) || error || 'unknown error')
+    .split(/\r?\n/, 1)[0]
+    .slice(0, 240);
+  return '[!] privacy-block: the .akignore rules could not load, so none of their skips apply ' +
+    `and every sensitive path stays guarded (${reason}). ` +
+    'Fix or remove that rule in ~/.agentkit/.akignore (or $AGENTKIT_HOME/.akignore), or in the project\'s .akignore or .agentkit/.akignore.';
 }
 
 function normalizeGrantPath(filePath, cwd, normalizeProjectPath) {
@@ -302,7 +316,7 @@ async function main() {
   const { isHookEnabled } = require('./lib/ck-config-utils.cjs');
   const {
     checkPrivacy,
-    extractPaths,
+    analyzeToolInput,
     hasApprovalPrefix,
     isPrivacySensitive,
     stripApprovalMarkers,
@@ -346,7 +360,13 @@ async function main() {
     operation: access.operation,
   });
 
-  const akignore = loadAkignoreRules(cwd);
+  let akignoreUnloadable = false;
+  const akignore = loadAkignoreRules(cwd, message => {
+    akignoreUnloadable = true;
+    note(message);
+  });
+  // The log is the only trace of an unloadable .akignore on Codex.
+  const akignoreLog = () => (akignoreUnloadable ? { akignore: 'unloadable' } : {});
   // Trust in project rules is offered and recorded only where a known runtime
   // asks the user through its own ask-user tool.
   const canTrust = runtimeProfile(runtime) !== DEFAULT_RUNTIME_PROFILE;
@@ -368,9 +388,18 @@ async function main() {
     const approvedPaths = result.accesses.map(access => access.filePath);
     const updatedInput = stripApprovalMarkers(toolInput, approvedPaths);
     // Never hand the control marker to the real tool: if any approved path
-    // still carries it after stripping, deny instead of guessing.
-    const markerSurvives = extractPaths(updatedInput, toolName)
-      .some(entry => hasApprovalPrefix(entry.value) && isPrivacySensitive(entry.value, { ignoreCase: entry.ignoreCase, glob: entry.glob }));
+    // still carries it after stripping, or the stripped command can no longer
+    // be read in full, deny instead of guessing.
+    const stripped = analyzeToolInput(updatedInput, toolName);
+    // Removing a marker can change how the rest of the command is quoted (a
+    // PowerShell backtick before it then escapes the next quote), so the
+    // stripped input is checked again and may name only approved accesses.
+    const approvedAccesses = new Set(result.accesses.map(access => `${access.operation}\0${access.filePath}`));
+    const recheck = checkPrivacy({ toolName, toolInput: updatedInput, options: { cwd, akignore, offerTrust: false, analysis: stripped } });
+    const markerSurvives = stripped.uninspectable.length > 0
+      || (recheck.accesses || []).some(access => !approvedAccesses.has(`${access.operation}\0${access.filePath}`))
+      || stripped.paths
+        .some(entry => hasApprovalPrefix(entry.value) && isPrivacySensitive(entry.value, { ignoreCase: entry.ignoreCase, glob: entry.glob }));
     // Stop at the first missing grant, so a failed retry leaves the rest.
     const grants = [];
     for (const access of markerSurvives ? [] : result.accesses) {
@@ -403,7 +432,7 @@ async function main() {
         note(`NOTE: ${notice}`);
       }
       process.stdout.write(`${asciiJson(output)}\n`);
-      timer.end({
+      timer.end({ ...akignoreLog(),
         tool: toolName,
         status: 'ok',
         exit: 0,
@@ -419,7 +448,7 @@ async function main() {
       + '  Ask the user again before retrying, or continue without this file.',
       { runtime }
     );
-    timer.end({ tool: toolName, status: 'block', exit: exitCode, target, note: 'approval-not-applicable' });
+    timer.end({ ...akignoreLog(), tool: toolName, status: 'block', exit: exitCode, target, note: 'approval-not-applicable' });
     process.exit(exitCode);
   }
 
@@ -429,7 +458,7 @@ async function main() {
       + '  Run the command in plain, readable form instead, so the privacy check can see which files it uses.',
       { runtime }
     );
-    timer.end({ tool: toolName, status: 'block', exit: exitCode, note: 'uninspectable-command' });
+    timer.end({ ...akignoreLog(), tool: toolName, status: 'block', exit: exitCode, note: 'uninspectable-command' });
     process.exit(exitCode);
   }
 
@@ -440,7 +469,7 @@ async function main() {
     const retryAvailable = Boolean(sessionId)
       && result.accesses.every(access => recordGrant(directory, { ...grantFor(access), projectIgnoreTrust }));
     const exitCode = blockToolUse(formatBlockMessage({ result, runtime, retryAvailable }), { runtime });
-    timer.end({
+    timer.end({ ...akignoreLog(),
       tool: toolName,
       status: 'block',
       exit: exitCode,
@@ -454,11 +483,11 @@ async function main() {
   if (notice) {
     if (runtime === 'claude-code') process.stdout.write(`${JSON.stringify({ systemMessage: notice })}\n`);
     note(`NOTE: ${notice}`);
-    timer.end({ tool: toolName, status: 'ok', exit: 0, note: 'project-akignore' });
+    timer.end({ ...akignoreLog(), tool: toolName, status: 'ok', exit: 0, note: 'project-akignore' });
     process.exit(0);
   }
 
-  timer.end({ tool: toolName, status: 'ok', exit: 0 });
+  timer.end({ ...akignoreLog(), tool: toolName, status: 'ok', exit: 0 });
   process.exit(0); // Allow
 }
 

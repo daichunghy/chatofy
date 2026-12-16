@@ -14,9 +14,13 @@ unattended run here? Keep only items the run cannot obtain or decide alone.
 | Issue tracking | Repo where the work's issue lives, permission to create issues and labels (`in progress`, `in review`, `done`, `shipped`, `ai-handle`) | `gh issue list --limit 1`, `gh label list` |
 | Authority | Merge or deploy rights, spend limits, permission to email or post | Stated in the brief |
 | Decisions only the user owns | Pricing, legal text, public naming, business trade-offs | Answer recorded in the brief |
-| Environment | Toolchain versions, running services, free ports, disk | Version or health command |
+| Environment | Toolchain versions, running services, free ports, disk, cross-compile SDKs | Version or health command; run each gate command the brief will need once, at the smallest scope that exercises its toolchain |
 
 Skip a category entirely when nothing in the brief touches it.
+
+A gate command that cannot run on this machine is not a blocker: record its
+substitute (a CI workflow, another host) in the brief now, so it is not
+discovered at the verification step.
 
 ## Message format
 

@@ -37,6 +37,25 @@ An agent cannot grant or approve: `ak secrets grant`, `ak secrets approve` and
 `ak secrets approvals approve` exit 6 when a coding agent sits above the process. Do not retry them or
 look for another route.
 
+### When the program ignores the vault value
+
+`ak secrets run` only sets environment variables. A program that keeps its own
+credential store (a CLI login, an `auth.json`, a keychain entry) may prefer
+that store, so a stale stored key wins and the vault value is never read.
+Nothing in the vault output says so. Suspect this when the program reports a
+provider auth error (expired key, unknown user) while the ref's metadata shows
+a recent rotation.
+
+- Check whether the program has a stored credential for that provider, using
+  the program's own credential listing, before rotating the vault ref.
+- Point the program at the variable when its config supports it. OpenCode 1.x
+  reads `{env:VAR}` in a project `opencode.json` under
+  `provider.<id>.options.apiKey`.
+- Otherwise the user refreshes the program's own login in their terminal
+  (OpenCode 2.x: `opencode auth login`; its 2.4.1 store also ignored
+  `{env:VAR}` in config). Do not delete or rewrite the user's stored
+  credentials yourself.
+
 Never write a reference into text that a hook would resolve by accident, such
 as a heredoc that builds documentation. Author that text with the file-editing
 tools.
@@ -46,12 +65,12 @@ tools.
 | Command | Purpose |
 |---|---|
 | `ak secrets grants --json` | List current allows and blocks. |
-| `ak secrets grant <REF> --agent sha256:<hex> [--ttl 30d \| --persist \| --block] [--allow-host <host>]` | Pre-authorize or block an agent. |
+| `ak secrets grant <REF> --agent <adapter\|sha256:<hex>> [--ttl 30d \| --persist \| --block] [--allow-host <host>]` | Pre-authorize or block an agent; `--agent claude` resolves to the `ak secrets trust claude` pin. Simpler still: let the agent's `ak secrets run` file a request and answer it with `ak secrets approve`. |
 | `ak secrets grant <REF> --agent sha256:<hex> --repo` (or `ak secrets approve --repo`) | Opt-in repository-wide grant: covers the same AK project in every git worktree of the repository, including unreviewed branches; an `--allow-host` list on either slot binds both, and an `--exec` program inside one worktree does not carry. Suggest it only when the user keeps approving the same request per worktree. |
-| `ak secrets revoke <REF> --agent sha256:<hex>` | Remove one grant. |
+| `ak secrets revoke <REF> --agent <adapter\|sha256:<hex>>` | Remove one grant; a name resolves to the current pin, so revoke a grant from before a re-pin by its old fingerprint. |
 | `ak secrets revoke <REF> --agent sha256:<hex> --repo` | Remove a repository-wide grant (a plain revoke names only this worktree). |
 | `ak secrets revoke --agent sha256:<hex> --all` | Panic button: revoke every grant that agent holds. |
-| `ak secrets trust <adapter> [--refresh]` | Show or re-pin a runtime binary after an upgrade. |
+| `ak secrets trust <adapter> [--refresh \| --add] [--path <binary>]` or `ak secrets trust <adapter> --remove <path>` | Show every trusted binary, re-pin after an upgrade (`--refresh` replaces all), trust one more install such as a desktop app's bundled copy (`--add` keeps the others), or stop trusting one of several (`--remove` takes the exact listed path, never the last binary, never with `--path`; its grants stay until `ak secrets revoke --agent sha256:<hex> --all`). Without `--path`, `--refresh` and `--add` pin the binary `PATH` resolves first. Each binary has its own fingerprint and needs its own grant; with more than one fingerprint, `--agent <adapter>` is refused and the grant takes `--agent sha256:<hex>`. On an exit-6 pin refusal, hand the user the exact command, the last `remediation` step (it names the refused caller with `--path`; swap `--refresh` for `--add` when other trusted installs should stay), and say to run it only if they recognize that binary. `--refresh`, `--add` and `--remove` are interactive-only: the user runs them in their own terminal. |
 
 ## Rotate
 

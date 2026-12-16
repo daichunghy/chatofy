@@ -89,7 +89,7 @@ Use the template from `references/report-template.md`.
 - Highlights: note standout positive metrics
 - If `--compare` flag set: add delta column (`+/-`) to Velocity and Code Health tables
 
-Output location: `plans/reports/retro-{YYMMDD}-{slug}.md`
+Output location: `plans/reports/{YYMMDD}-retro-{slug}.md`
 
 Use the resolved local report date for `YYMMDD` and the timeframe for `slug`.
 
@@ -102,8 +102,8 @@ If `--format html` flag is set:
   3. If `ak-diagram` is absent, produce a clean semantic inline SVG/CSS fallback with `<title>/<desc>`.
 - Wrap report in a self-contained HTML page
 - Use inline CSS for table styling (no external deps)
-- Save as `plans/reports/retro-{YYMMDD}-{slug}.html`
-- Output `[OK] Report saved: plans/reports/retro-{YYMMDD}-{slug}.html`
+- Save as `plans/reports/{YYMMDD}-retro-{slug}.html`
+- Output `[OK] Report saved: plans/reports/{YYMMDD}-retro-{slug}.html`
 **Editorial visual layer (on by default, additive):** read `ak config prefs resolve --json | jq '.prefs.visual'` before rendering (nested keys spell camelCase — `diagram_design` returns as `diagramDesign`). Preferred vernacular per section:
 - **Timeline of commits/PRs** — `diagram-design Timeline` OR AntV Infographic `timeline-*` when `.prefs.visual.diagramDesign.enabled` / `.prefs.visual.antv.enabled` respectively
 - **Plan completion progress** — AntV Infographic `CircularProgress` when `.prefs.visual.antv.enabled`

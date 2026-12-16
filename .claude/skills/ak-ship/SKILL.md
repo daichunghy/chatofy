@@ -4,11 +4,12 @@ description: "Ship a completed branch via tests, review, commit, push and PR, wi
 when_to_use: "Invoke when work is done and needs a PR."
 category: workflow
 keywords: [ship, PR, merge, push, release, advice, kongming, review-pr]
-argument-hint: "[official|stable|main|beta|dev|next] [--both] [--advice] [--merge] [--skip-tests] [--skip-review] [--skip-journal] [--skip-docs] [--social] [--yes-post] [--yes-post-private] [--dry-run]"
+argument-hint: "[official|stable|main|beta|dev|next] [--both] [--advice] [--merge] [--skip-tests] [--skip-review] [--skip-risk] [--skip-journal] [--skip-docs] [--social] [--yes-post] [--yes-post-private] [--dry-run]"
 license: Proprietary
 metadata:
   author: agentkit
-  version: "2.4.2"
+  version: "2.5.1"
+  attribution: "Merge-risk criteria and pre-PR mitigation adapted from Warp merge-risk and Ben Holmes create-pr; change outline adapted from HumanLayer show-me (all MIT)"
 ---
 
 # Ship: Unified Ship Pipeline
@@ -26,6 +27,7 @@ Single command to ship a feature branch. Continue through authorized repairs and
 | `--merge` | After PR creation, activate `ak-review-pr <PR> --fix --reply --merge`; append `--advice` when both flags are present |
 | `--skip-tests` | Skip Step 4 (tests already passed on this revision) |
 | `--skip-review` | Skip Step 5 local review only |
+| `--skip-risk` | Skip the Step 5b merge-risk scorer and mitigation; the Change outline is still drawn |
 | `--skip-journal` | Skip Step 8 journal (also honors `journal.auto=false`) and the whole social step |
 | `--skip-docs` | Skip Step 9 docs update |
 | `--social` | Opt-in Step 14 build-in-public post; dry-run unless `--yes-post` |
@@ -72,9 +74,9 @@ Mandatory checkpoints:
 
 - **After pre-flight, before mutation:** canonical mode, target, branch/diff
   summary, constraints; ask for go/no-go and the highest risk to watch.
-- **After tests and local review, before versioning/commit/push/PR writes:**
-  test evidence, findings and fixes, intended PR scope; ask whether the
-  evidence supports proceeding.
+- **After tests, local review and merge risk, before versioning/commit/push/PR
+  writes:** test evidence, findings and fixes, the risk card, intended PR
+  scope; ask whether the evidence supports proceeding.
 - **When stuck or before a high-stakes decision:** approaches tried and the
   exact blocker or irreversible choice.
 
@@ -126,6 +128,7 @@ Step 2:  Link Issues      → Find/create related GitHub issues
 Step 3:  Merge target     → Fetch + merge origin/<target-branch>
 Step 4:  Run tests        → Auto-detect test runner, run, check results
 Step 5:  Review           → Two-pass checklist review (critical + informational)
+Step 5b: Merge risk       → Change outline + fresh read-only risk score, in-scope mitigation, at most one rescore
 Step 6:  Version bump     → Auto-detect version file, bump patch/minor
 Step 7:  Changelog        → Auto-generate from commits + diff
 Step 8:  Journal          → Write technical journal via /ak-journal (see the shared "Journal step — opt-out" contract: --skip-journal flag or journal.auto config skips)
@@ -142,6 +145,7 @@ Step 14: Social publish   → if --social: after Step 13 terminal-green when mer
 **Detailed steps:** Load `references/ship-workflow.md`
 **Auto-detection:** Load `references/auto-detect.md`
 **PR template:** Load `references/pr-template.md`
+**Merge risk (Step 5b):** Load `references/merge-risk.md`
 
 ## Build-in-public publishing (`--social`)
 
@@ -163,6 +167,7 @@ collaborator-only review quotes, dry-run without `--yes-post`, and
 ✓ Merged: origin/main (up to date)
 ✓ Tests: 42 passed, 0 failed
 ✓ Review: 0 critical, 2 informational
+✓ Merge risk: medium (1 rescore) / not assessed (reason) / skipped (--skip-risk)
 ✓ Version: 1.2.3 → 1.2.4
 ✓ Changelog: updated
 ✓ Journal: written (background) / skipped (opt-out via --skip-journal or journal.auto)
@@ -181,9 +186,11 @@ collaborator-only review quotes, dry-run without `--yes-post`, and
 - **Tests gate the ship.** Run them unless valid same-revision evidence supports `--skip-tests`. Fix authorized branch-caused defects and rerun affected checks; do not advance to publication with red evidence.
 - **Never force-push.** A force push rewrites history other people have already pulled.
 - **Fresh-context review.** Step 5 goes to a `code-reviewer` subagent that has not seen this conversation.
+- **Fresh-context risk score.** Step 5b scores the diff that ships with a fresh `code-reviewer` subagent of its own, which has not seen this conversation and only reads; it never edits files. Mitigation touches only this task's hunks, never changes the PR's main function, moves drive-by work instead of deleting it, and splits the PR only with permission. A high rating is reported, not blocking; with `--merge`, `ak-review-pr` reads it from the PR body.
 - **Reviewed merge delegation.** `--skip-review` skips only Step 5; the downstream `ak-review-pr` review still runs.
 - **Fail closed on downstream state.** When `--merge` is requested, social publishing and merged/green completion claims require terminal `Verdict=Approve`, `Merge=merged`, and `CI=green`; a blocked, red, pending, or unavailable tuple stops those actions. Without `--merge`, the existing Step 14 green-PR-check gate still owns social eligibility.
-- **Dry-run has no delegation side effects.** `--dry-run` stops before `kongming`, `ak-review-pr`, or social publishing.
+- **Dry-run has no delegation side effects.** `--dry-run` stops before `kongming`, the Step 5b scorer, `ak-review-pr`, or social publishing.
+- **Repo attribution policy wins.** When repository or user instructions forbid AI references, the PR body names no model, agent or tool: `Subagent delegation` keeps its heading with `Not listed: repository attribution policy.` Check the body before `gh pr create`.
 
 ## Workflow Position
 

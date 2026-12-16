@@ -9,6 +9,8 @@
  * AgentKit config.
  */
 
+// Under Grok Build, skip this Claude-compat copy when the Grok-native copy runs.
+try { require('./lib/grok-compat-duplicate-guard.cjs').exitIfGrokClaudeCompatDuplicate(__filename); } catch (_) { /* guard unavailable: run the hook */ }
 const { execFileSync } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');

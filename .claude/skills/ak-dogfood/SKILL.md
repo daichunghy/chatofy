@@ -8,7 +8,7 @@ license: Proprietary
 argument-hint: "[focus] [--all [--since YYYY-MM-DD]] [--apply|--ask] [--skill <name>] [--evidence <event-ids>] [--json]"
 metadata:
   author: agentkit
-  version: "1.4.0"
+  version: "1.4.3"
 ---
 
 # Dogfood
@@ -40,9 +40,11 @@ is `ak-skill-creator create`; a git-history sprint review is a retrospective, no
 
 ## Workflow
 
-1. **Inventory the session.** Run `session_usage.py --session latest` from the
-   scripts folder of the sibling `ak-skill-creator` skill (its usage analysis
-   reference documents the output).
+1. **Inventory the session.** From the project working directory, run
+   `../ak-skill-creator/scripts/session_usage.py --session latest` by its full path;
+   never `cd` into the scripts folder, because `latest` resolves the project from the
+   working directory. Check that the transcript it names on stderr belongs to this
+   session (its usage analysis reference documents the output).
    It lists each skill with its triggers and files and counts tool calls, errors
    and duplicate calls by tool; a skill with `invoked: false` was only named in
    paths, such as one edited as source, so it is not a used skill. When the script
@@ -94,12 +96,20 @@ run, read-only, before resolving owners, and reuse the result:
 
 | Signal | Read with | Unlocks |
 |---|---|---|
-| Store on | `ak features list --json`: `skill_store.enabled` (this project); `skill_store.scopes.global` when present (global copies) | Runtime copies of that scope are projections; never patch them |
-| Overlays on | same output: `skill_overlays.enabled` | Personal kit lanes (overlay, fork, new `@local/` skill) |
-| SkillX on | same output: `skillx.enabled` | Private publish may be suggested |
+| Store on | `ak features list --json` → `data.features[name=skill_store].enabled` (this project); its `.scopes.global` when present (global copies) | Runtime copies of that scope are projections; never patch them |
+| Overlays on | same output, `data.features[name=skill_overlays].enabled` | Personal kit lanes (overlay, fork, new `@local/` skill) |
+| SkillX on | same output, `data.features[name=skillx].enabled` | Private publish may be suggested |
 | SkillX linked | `ak skills link status --json` | Publish suggestion can name the publish command directly |
 | Personal kits | `ak skills kit status --json` | Target kit: the one already holding the skill, else `mine` |
-| Evolution | `ak skills improve --help` exits 0 | `improve` and `evolution evaluate/apply` |
+| Evolution | `ak skills improve <skill> --runtime <runtime> --session <id> --dry-run` succeeds for the skill and session under review | `improve` and `evolution evaluate/apply`; otherwise the personal-fork lane is proposal only |
+
+Probe once per skill when deciding its lane, from the project that owns the
+evidence. Pass the known transcript runtime (`claude-code` or `omp`) and the
+session ID that supplied the evidence. With `--all`, use the selected evidence
+session, or repeat `--session <id>` for up to five sessions in the same runtime and project.
+If the runtime or session is unknown or unsupported, or the probe fails, keep
+the result proposal only and name the reason. In `--evidence` mode skip this
+probe, which reads transcripts.
 
 Do not read environment variables or infer from paths; `ak features list` already
 merges them. When `ak` is missing, a command is unknown, JSON does not parse or a call

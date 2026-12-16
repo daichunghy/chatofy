@@ -68,7 +68,13 @@ function runCli(args, { env = {}, cwd } = {}) {
     return spawnSync(process.execPath, [SCRIPT, ...args], {
       encoding: 'utf8',
       cwd,
-      env: { ...process.env, HOME: homeDir, ZERNIO_API_KEY: 'test-zernio-key', ...env },
+      env: {
+        ...process.env,
+        HOME: homeDir,
+        AGENTKIT_HOME: path.join(homeDir, '.agentkit'),
+        ZERNIO_API_KEY: 'test-zernio-key',
+        ...env,
+      },
     });
   } finally {
     fs.rmSync(homeDir, { recursive: true, force: true });
@@ -163,7 +169,7 @@ test('post-social: missing ZERNIO_API_KEY produces a clear error and exits 1 wit
     try {
       const result = spawnSync(process.execPath, [SCRIPT, '--journal-file', journalFile, '--dry-run'], {
         encoding: 'utf8',
-        env: { ...process.env, HOME: homeDir, ZERNIO_API_KEY: '' },
+        env: { ...process.env, HOME: homeDir, AGENTKIT_HOME: path.join(homeDir, '.agentkit'), ZERNIO_API_KEY: '' },
       });
       assert.equal(result.status, 1);
       assert.match(result.stderr, /ZERNIO_API_KEY/);

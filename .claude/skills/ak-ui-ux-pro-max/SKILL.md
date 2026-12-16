@@ -8,14 +8,16 @@ license: Proprietary; includes MIT-licensed third-party material, see LICENSE.tx
 argument-hint: "[component|page|design-system] [--style <style>] [--framework <fw>]"
 metadata:
   author: agentkit
-  version: "1.2.2"
+  version: "1.3.0"
 ---
 
 # UI/UX Pro Max - Design Intelligence
 
 Python scripts in this skill run as `python <script>`; on macOS/Linux without `python`, use `python3`. On Windows never use `python3` (it opens the Microsoft Store stub).
 
-Comprehensive design guide for web and mobile applications. Contains 50+ styles, 161 color palettes, 57 font pairings, 161 product types with reasoning rules, 99 UX guidelines, and 25 chart types across 10 technology stacks. Searchable database with priority-based recommendations.
+Comprehensive design guide for web and mobile applications. Contains UI styles, color palettes, font pairings, product types with reasoning rules, UX guidelines and chart types, plus React Native stack guidelines. Searchable database with priority-based recommendations.
+
+The `data/` tables are a curated adaptation of [ui-ux-pro-max-skill](https://github.com/nextlevelbuilder/ui-ux-pro-max-skill) (MIT, synced from the upstream v2.15.0 release): AgentKit keeps the columns its scripts read, drops styles upstream marks deprecated, and ships only the React Native stack table. Local contrast fixes to a palette are recorded in that row's `colors.csv` Notes as `[<Column> adjusted from <old value>]`.
 
 ## When to Apply
 
@@ -142,8 +144,8 @@ python skills/ak-ui-ux-pro-max/scripts/search.py "<product_type> <industry> <key
 This command:
 1. Searches domains in parallel (product, style, color, landing, typography)
 2. Applies reasoning rules from `ui-reasoning.csv` to select best matches
-3. Returns complete design system: pattern, style, colors, typography, effects
-4. Includes anti-patterns to avoid
+3. Returns the design system: pattern, style, palette roles, typography, effects
+4. Includes conditional decision rules and anti-patterns to avoid
 
 **Example:**
 ```bash
@@ -158,9 +160,9 @@ To save the design system for **hierarchical retrieval across sessions**, add `-
 python skills/ak-ui-ux-pro-max/scripts/search.py "<query>" --design-system --persist -p "Project Name"
 ```
 
-This creates:
-- `design-system/MASTER.md` — Global Source of Truth with all design rules
-- `design-system/pages/` — Folder for page-specific overrides
+The generator lowercases the project name and replaces spaces with hyphens. The example creates these paths.
+- `design-system/project-name/MASTER.md` — Global Source of Truth with all design rules
+- `design-system/project-name/pages/` — Folder for page-specific overrides
 
 **With page-specific override:**
 ```bash
@@ -168,17 +170,17 @@ python skills/ak-ui-ux-pro-max/scripts/search.py "<query>" --design-system --per
 ```
 
 This also creates:
-- `design-system/pages/dashboard.md` — Page-specific deviations from Master
+- `design-system/project-name/pages/dashboard.md` — Page-specific deviations from Master
 
 **How hierarchical retrieval works:**
-1. When building a specific page (e.g., "Checkout"), first check `design-system/pages/checkout.md`
+1. When building a specific page (e.g., "Checkout"), first check `design-system/project-name/pages/checkout.md`
 2. If the page file exists, its rules **override** the Master file
-3. If not, use `design-system/MASTER.md` exclusively
+3. If not, use `design-system/project-name/MASTER.md` exclusively
 
 **Context-aware retrieval prompt:**
 ```
-I am building the [Page Name] page. Please read design-system/MASTER.md.
-Also check if design-system/pages/[page-name].md exists.
+I am building the [Page Name] page. Please read design-system/[project-slug]/MASTER.md.
+Also check if design-system/[project-slug]/pages/[page-slug].md exists.
 If the page file exists, prioritize its rules.
 If not, use the Master rules exclusively.
 Now, generate the code...
@@ -207,7 +209,7 @@ python skills/ak-ui-ux-pro-max/scripts/search.py "<keyword>" --domain <domain> [
 | Landing structure | `landing` | `--domain landing "hero social-proof"` |
 | React Native perf | `react` | `--domain react "rerender memo list"` |
 | App interface a11y | `web` | `--domain web "accessibilityLabel touch safe-areas"` |
-| AI prompt / CSS keywords | `prompt` | `--domain prompt "minimalism"` |
+| AI prompt / CSS keywords | `style` | `--domain style "minimalism"` |
 
 ### Step 4: Stack guidelines
 
@@ -224,7 +226,7 @@ python skills/ak-ui-ux-pro-max/scripts/search.py "<keyword>" --stack react-nativ
 | Domain | Use For | Example Keywords |
 |--------|---------|------------------|
 | `product` | Product type recommendations | SaaS, e-commerce, portfolio, healthcare, beauty, service |
-| `style` | UI styles, colors, effects | glassmorphism, minimalism, dark mode, brutalism |
+| `style` | UI styles, colors, effects, AI prompt and CSS keywords | glassmorphism, minimalism, dark mode, brutalism |
 | `typography` | Font pairings, Google Fonts | elegant, playful, professional, modern |
 | `color` | Color palettes by product type | saas, ecommerce, healthcare, beauty, fintech, service |
 | `landing` | Page structure, CTA strategies | hero, hero-centric, testimonial, pricing, social-proof |
@@ -233,7 +235,7 @@ python skills/ak-ui-ux-pro-max/scripts/search.py "<keyword>" --stack react-nativ
 | `google-fonts` | Individual Google Fonts lookup | sans serif, monospace, japanese, variable font, popular |
 | `react` | React/Next.js performance | waterfall, bundle, suspense, memo, rerender, cache |
 | `web` | App interface guidelines (iOS/Android/React Native) | accessibilityLabel, touch targets, safe areas, Dynamic Type |
-| `prompt` | AI prompts, CSS keywords | (style name) |
+| `icons` | Icon picks per UI need | navigation, status, social, commerce |
 
 ### Available Stacks
 

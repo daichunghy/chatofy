@@ -260,7 +260,8 @@ Apply all capability/risk floors and user pins first. The default routing path
 does not invoke a semantic command or read provider configuration. Only for a
 user-requested experiment or trusted user opt-in already in context, inspect
 `ak eval decision --help` and use consumer `orchestration-risk`. Supply
-`state: {task, effect, importance, parallel}` and the existing
+`state: {task: string, effect: string, importance: normal|high, parallel:
+boolean}` and the existing
 `legacy: {risk: R0|R1|R2|R3, capability: C1|C2|C3}`. The effect values are
 `read-only`, `scoped-write`, `high-impact-write`, `external`, or `destructive`.
 Supply only these compact facts, never job prompts, logs, or credentials.

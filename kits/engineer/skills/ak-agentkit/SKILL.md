@@ -7,7 +7,7 @@ keywords: [routing, dispatch, skills, chaining, subagents, workflow, ak, cli, li
 argument-hint: "[task to route | ak goal or subcommand]"
 metadata:
   author: agentkit
-  version: "1.1.1"
+  version: "1.1.2"
 ---
 
 # AgentKit router

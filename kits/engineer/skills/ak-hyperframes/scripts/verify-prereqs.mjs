@@ -6,7 +6,7 @@
  *   node verify-prereqs.mjs [--json]
  *
  * Checks:
- *   - Node.js >= 22.0.0 (semver-compared against process.versions.node).
+ *   - Node.js >= 22.19.0 (semver-compared against process.versions.node).
  *   - FFmpeg and FFprobe on PATH (spawnSync('<binary>', ['-version'])).
  *
  * Tests run with AK_HYPERFRAMES_TEST_MODE=1 to unlock MOCK_NODE_VERSION /
@@ -25,7 +25,7 @@
 import { parseArgs } from 'node:util';
 import { spawnSync } from 'node:child_process';
 
-const MIN_NODE_VERSION = '22.0.0';
+const MIN_NODE_VERSION = '22.19.0';
 const TEST_MODE = process.env.AK_HYPERFRAMES_TEST_MODE === '1';
 
 function parseCliArgs(argv) {
@@ -66,7 +66,7 @@ function checkNodeVersion() {
     name: 'node',
     ok,
     detail: `Node ${version}`,
-    remediation: ok ? null : `Node 22+ required (found ${version}). Upgrade Node: nvm install 22`,
+    remediation: ok ? null : `Node 22.19+ required (found ${version}). Upgrade Node: nvm install 22 --reinstall-packages-from=22`,
   };
 }
 

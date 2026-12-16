@@ -30,11 +30,11 @@ Accepted forms:
 /ak-orchestrate "research three implementation options and compare them"
 /ak-orchestrate "run the three scouts as pi sessions, then one arbiter"
 /ak-orchestrate plans/orchestrate-jobs.yaml [--yes] [--cross-runtime]
-/ak-orchestrate --resume plans/reports/orchestrate-<timestamp>
+/ak-orchestrate --resume plans/reports/<timestamp>-orchestrate
 ```
 
 Use a YAML job spec for repeatable runs; for a free-form request, write one
-to `plans/reports/orchestrate-<timestamp>/jobs.yaml` before dispatch.
+to `plans/reports/<timestamp>-orchestrate/jobs.yaml` before dispatch.
 
 ## Session-First Dispatch
 
@@ -86,6 +86,9 @@ Keep durable facts in one place:
   bounded fallback ladder.
 - [concurrency-admission.md](references/concurrency-admission.md): sizing
   parallelism from usage windows and host headroom instead of a fixed count.
+- [disk-pressure.md](references/disk-pressure.md): the disk I/O and free-space
+  gate (`scripts/disk_pressure.py`), owned-cache cleanup and the disk segment
+  of progress lines.
 - [herdr-core-route.md](references/herdr-core-route.md): optional route through
   a user-installed herdr-core (`hc`) multiplexer before reporting no route.
 - [pi-sessions.md](references/pi-sessions.md): Pi probing, session handles,
@@ -125,6 +128,9 @@ request and follow [platform-support.md](references/platform-support.md).
 - Use `depends_on` to form stages; run same-stage jobs concurrently only when
   ownership and outputs do not overlap, and only as many as
   [concurrency-admission.md](references/concurrency-admission.md) admits.
+  Before admitting builds, tests or preflights in parallel, run the disk gate
+  in [disk-pressure.md](references/disk-pressure.md); `hold` queues heavy
+  jobs, `clean` cleans owned caches first, `unknown` admits them serially.
 - Mark public-contract, security-sensitive, cross-module, or hard-to-revert
   implementation as `importance: high`; set `isolation: worktree` for parallel
   writers, untrusted write prompts, and harnesses with a weak write boundary.
@@ -197,6 +203,9 @@ request and follow [platform-support.md](references/platform-support.md).
   on Darwin. Elsewhere, follow [Platform Support](#platform-support): keep
   dispatching qualified session jobs through the same `prepare`/`advance`/
   `accept` loop and block only the jobs that need supervision.
+- Re-run the disk gate before each `advance` that would start heavy work and
+  at every check-in; put its segment (active %, latency, free space, verdict)
+  in the progress line, and stop advancing heavy jobs on `hold`.
 - Apply the observation and intervention contract in
   [observation.md](references/observation.md): a quiet process is not proof
   of a stall, and a cancelled request is not proof of a stopped writer.
@@ -227,7 +236,7 @@ request and follow [platform-support.md](references/platform-support.md).
 
 ### 7. Report
 
-- Write `plans/reports/orchestrate-<timestamp>/report.md`.
+- Write `plans/reports/<timestamp>-orchestrate/report.md`.
 - Include per-job status, capability/risk tier, resolved runtime, session
   handle, role profile and model, how each runtime was admitted, failure
   classes and fallback steps taken (including any permission fallback),
@@ -277,7 +286,7 @@ Runtime and model fields hold placeholders until live discovery resolves them;
 ## Safety Defaults
 
 - Every job has an explicit cwd, timeout, expected output, and ownership;
-  capture stays under `plans/reports/orchestrate-<timestamp>/` with secrets
+  capture stays under `plans/reports/<timestamp>-orchestrate/` with secrets
   redacted from prompts, commands, logs, and reports.
 - Start with read-only or scoped-write behavior.
 - Permission bypasses stay off unless the user approved the exact action and
@@ -327,7 +336,7 @@ End with:
 ```markdown
 **Orchestrate Result**
 - Spec: <path or inline request>
-- Report: <plans/reports/orchestrate-.../report.md>
+- Report: <plans/reports/...-orchestrate/report.md>
 - Jobs: <success>/<failed>/<blocked>
 - Arbiter: pass|fail|blocked
 - Checks: <commands or none>

@@ -7,6 +7,13 @@ import statistics
 from collections import defaultdict
 from pathlib import Path
 
+import sys
+
+# `python3 -I` drops the script folder from sys.path; keep sibling imports working.
+_SCRIPT_DIR = str(Path(__file__).resolve().parent)
+if _SCRIPT_DIR not in sys.path:
+    sys.path.insert(0, _SCRIPT_DIR)
+
 from eval_contract import (USAGE_METRICS, load_json, observation_context, require, skill_digest,
                            validate_cases, validate_observations, validate_record)
 

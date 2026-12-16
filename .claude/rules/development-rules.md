@@ -1,6 +1,7 @@
 # Development Rules
 
-Use this file when editing code, tests, scripts, or configuration.
+Use this file when editing code, tests, scripts, or configuration, and when writing
+project files or reports.
 
 ## Baseline
 
@@ -68,3 +69,14 @@ the line being read at 4.07:1.
 - Use current docs only when the API/tooling may have changed.
 - Use relevant skills by reading their descriptions first, then opening only the needed `SKILL.md`.
 - Use `/ak-preview` only when a visual explanation will materially help the user understand the change.
+
+## Files and reports
+
+- Create new markdown files only in the project's plans and docs directories, which the
+  session context names, unless the user asks for another place, so plans and reports
+  stay where the project and its tools look for them.
+- Back up before any database schema or data change (migration, drop, bulk update), so
+  the change can be undone.
+- Lead reports with the outcome. Keep them short by choosing what to include, not by
+  compressing the writing into fragments, abbreviations, or arrow chains; write
+  complete sentences, and list unresolved questions at the end.
