@@ -14,13 +14,14 @@ gate once at the end.
   findings. The 1-20 ranking only orders severity and confidence; it never
   selects one review wholesale, because a real defect may surface in only one
   (possibly lower-ranked) candidate.
-- **Conflict:** `--ultra` hard-conflicts with `codebase parallel` (both own the
-  multi-reviewer strategy). Passing both is a hard-stop naming both, never a
-  silent resolution.
+- **Conflict:** `--ultra` hard-conflicts with `codebase parallel` and with diff
+  `parallel` (`#PR | COMMIT | --pending` + `parallel`), because both own the
+  multi-reviewer strategy. Passing `--ultra` with either parallel mode is a
+  hard-stop naming both modes, never a silent resolution.
 
 Full mechanics are in `../../ak-brainstorm/references/ultra-verifier-mode.md`.
-`--ultra` composes with the `#PR` / `COMMIT` / `--pending` / non-parallel
-`codebase` input modes and with `--yagni`. It is a best-of-5 verifier mode
+`--ultra` composes with non-parallel `#PR` / `COMMIT` / `--pending` / `codebase`
+input modes and with `--yagni`. It is a best-of-5 verifier mode
 inspired by LLM-as-a-Verifier, not the full framework; never claim its
 logprob/tournament algorithm.
 
@@ -40,5 +41,5 @@ Spawn `kongming` at these checkpoints:
 - **Before publishing a high-stakes verdict** (Request changes on a public
   contract, security finding, or large refactor) — get counsel first.
 
-`--advice` composes with `--ultra` and input modes; it never bypasses evidence
-rules or the `codebase parallel` / `--ultra` hard-conflict.
+`--advice` composes with `--ultra`, diff `parallel`, and other input modes; it
+never bypasses evidence rules or the `parallel` / `--ultra` hard-conflict.

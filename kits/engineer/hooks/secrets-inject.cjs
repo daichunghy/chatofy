@@ -31,6 +31,8 @@
  *   the resulting failure would say nothing about why.
  */
 
+// Under Grok Build, skip this Claude-compat copy when the Grok-native copy runs.
+try { require('./lib/grok-compat-duplicate-guard.cjs').exitIfGrokClaudeCompatDuplicate(__filename); } catch (_) { /* guard unavailable: run the hook */ }
 const fs = require('node:fs');
 const { execFileSync } = require('node:child_process');
 

@@ -7,6 +7,14 @@ from docx.enum.text import WD_ALIGN_PARAGRAPH
 from docx.oxml.ns import nsdecls
 from docx.oxml import parse_xml
 
+import sys
+from pathlib import Path
+
+# `python3 -I` drops the script folder from sys.path; keep sibling imports working.
+_SCRIPT_DIR = str(Path(__file__).resolve().parent)
+if _SCRIPT_DIR not in sys.path:
+    sys.path.insert(0, _SCRIPT_DIR)
+
 from cti_docx_styles import COLORS, SEVERITY_COLORS, set_cell_shading
 
 # Map string confidence levels to numeric percentages

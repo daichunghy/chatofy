@@ -7,6 +7,8 @@
  * Design: Non-blocking, fail-open (exit 0 always), no external deps
  */
 
+// Under Grok Build, skip this Claude-compat copy when the Grok-native copy runs.
+try { require('./lib/grok-compat-duplicate-guard.cjs').exitIfGrokClaudeCompatDuplicate(__filename); } catch (_) { /* guard unavailable: run the hook */ }
 // Crash wrapper
 try {
   const fs = require('fs');
@@ -176,6 +178,8 @@ function main() {
     const p = require('path');
     const logDir = p.join(__dirname, '.logs');
     if (!fs.existsSync(logDir)) fs.mkdirSync(logDir, { recursive: true });
+    // Keep the log out of a committed runtime tree; '*' also ignores itself.
+    try { fs.writeFileSync(p.join(logDir, '.gitignore'), '*\n', { flag: 'wx' }); } catch (_) {}
     fs.appendFileSync(p.join(logDir, 'hook-log.jsonl'),
       JSON.stringify({ ts: new Date().toISOString(), hook: p.basename(__filename, '.cjs'), status: 'crash', error: e.message }) + '\n');
   } catch (_) {}

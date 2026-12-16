@@ -95,6 +95,12 @@ Do not infer the output framing from the presence of `--json`.
   stream and exit status.
 - Confirmation `prompt` waits on stdin unless `--yes`, `--no-interactive` or
   `--json` is passed; it does not detect a terminal.
+- Confirmation `terminal` is for a change only a person may make: it asks on
+  an interactive terminal, `--yes` never applies it, and with `--json`,
+  `--no-interactive`, no terminal, or an agent adapter above `ak` it changes
+  nothing and exits 3 (7 for an agent caller) naming the exact command. Hand
+  that command to the user to run in a terminal they opened themselves; never
+  retry it.
 - Exit code 0 is success and 2 is invalid flags. Other codes are listed in the
   command's help and `exit_codes`; branch on the declared meaning instead of
   guessing from a number.
@@ -112,6 +118,14 @@ Do not infer the output framing from the presence of `--json`.
   version the registry does not publish is "not found", not a renewal case.
   Suggest renewing only when a window is `expiring` or `expired`, or
   `renewalRequired` is true.
+- Update windows can differ per runtime. A kit with `founderLegacy: true`
+  keeps Claude Code updates for life; `allRuntimes` is the window for the
+  other runtimes. Offer the all-runtime upgrade (`renewUrl`) only when
+  `upgradeAvailable` is true, and never call an ended window an expired
+  license. `updates.founder_legacy: true` on a `renewal_required` error means
+  only a non-Claude Code runtime was refused. A multi-runtime `ak kit
+  refresh` reports such a runtime as `status: "skipped"`,
+  `reason: "renewal_required"` with `renew_url`, and still refreshes the rest.
 - An unpinned update never moves a kit backwards. A `skipped` row with
   `reason: "installed_version_newer"` means the installed version is newer
   than the release offered and nothing changed; pass `--version` only when
@@ -135,6 +149,44 @@ classification.
   enabled. A run that disables one warns on stderr and reports `previous_adapters`,
   `disabled_adapters` and the exact `restore_command` in `--json`. `--no-adapter` alone removes only the listed
   runtimes from the current `adapters.enabled` value.
+  Without `--target`, `ak onboard` installs to the first `adapters.enabled` id it can
+  install (`oh-my-pi` and `grok-build` count as `omp` and `grok`). It skips any other
+  id with a stderr warning naming the fix; that includes `antigravity`/`agy`, which
+  is not a setup/onboard runtime and has four install routes: the project install
+  `ak kit init <kit> --target agy` into `<project>/.agents/`, the global export
+  `ak kit init <kit> --target agy --global`, the user-scope plugin
+  `ak kit init <kit> --target agy --global --switch-to-plugin`, or the plugin
+  directory build `ak kit init <kit> --target agy --build-only --out DIR`, which
+  the user installs with `agy plugin install DIR/<kit>`. The user-scope plugin
+  runs `agy plugin install` itself (`AGENTKIT_AGY_BIN` or `agy` on PATH); re-run
+  the same command to update it (an edited plugin file needs `--force`, a file the
+  user added is kept), turn it off or on with `agy plugin disable|enable
+  agentkit-<kit>`, and remove it with `ak kit uninstall <kit> --global --yes`,
+  which snapshots the plugin directory and runs `agy plugin uninstall`. Without
+  `--global` it exits `2` naming that command. It and a native `--global` agy
+  install of the same kit exclude each other: the second one is skipped with a
+  warning naming the uninstall-then-init switch, and `ak kit refresh` skips the
+  plugin the same way. With no installable id
+  in scripted mode (`--no-interactive`, `--json` or no TTY) it exits `2` with
+  `remediation`. `ak kit init --target` maps the same
+  display names, `antigravity` included. `ak update --target` accepts the spaced
+  labels `Oh My Pi`, `Grok Build` and `Claude Code` as well as the hyphenated
+  forms. It refreshes neither `agy` (`antigravity`) nor `portable`:
+  it exits `2` with `remediation` reason `update.projection_target`, whose steps
+  are `ak kit refresh <kit> --global --target agy --yes` per installed kit or a
+  `portable` re-export (`--out <dir> --force`). `ak run <kit>/<skill> --target agy`
+  dispatches whole tasks to `agy` under consumer Google OAuth only (`agy login --status`;
+  Workspace/Enterprise, API-key, ADC, undetermined modes, and fallback/proxy routing are
+  denied fail-closed, `--dangerously-skip-permissions` is never added implicitly, and
+  `orchestrate.disabled_runtimes` disables dispatch across `ak run` and `ak orchestrate`).
+  `--kits-dir` or a set `AGENTKIT_KITS_DIR` makes `ak kit init` and
+  `ak kit refresh` read that local directory instead of the registry; when it has
+  no `<kit>/kit.yaml` they fail with `remediation` reason
+  `kit.local_source_missing_kit`, naming the directory, what selected it and the
+  same command with `--remote --yes`, which returns that run to the registry.
+  `ak setup --adapter`/`--no-adapter` accept `oh-my-pi` and `grok-build` as
+  `omp` and `grok`; `antigravity` is refused with the global-export hint.
+  `ak doctor` checks the receipt of the first installable `adapters.enabled` id.
   Basic setup preserves stored telemetry consent and does not ask about it;
   fresh consent is disabled on every channel. Change consent explicitly through
   the setup command's live help, not as an onboarding prerequisite.
@@ -145,16 +197,91 @@ classification.
 - **Kits** — install, refresh, validate, and remove kits.
   `ak kit init|install|refresh|validate|uninstall|list-kits|repair-install-mode`.
   `ak kit list-kits` and `ak kit validate` are read-only; the rest mutate.
-  A refresh, `--force` or `--fresh` refused with `ownership.index_unreadable`
+  `ak kit uninstall <kit>` removes the kit from every runtime in the selected
+  scope; `--target <id[,id]>` (same IDs as `ak kit init --target`) limits it to
+  those runtimes, for example `ak kit uninstall engineer --target codex --yes`
+  keeps the Claude Code install. It is refused (exit 1) when a selected runtime
+  shares files with one it keeps, such as `codex` and `agy` in `.agents/skills`;
+  select both or drop `--target`. Without a scope flag, inside a project that
+  holds the kit only for other runtimes, it is refused (exit 2) and names the
+  `--global --target` command rather than removing the user-scope install.
+  A refresh or `ak update` of a kit installed both natively and as a Claude
+  Code plugin in one scope refuses with `install_mode.transition_requires_init`:
+  refresh never switches delivery modes, so `--yes` cannot approve it. Run the
+  `ak kit init ... --yes` its `remediation` names, or for a project the
+  `ak kit repair-install-mode --keep native --yes` it names to keep native mode.
+  A refresh, `--force`, `--fresh` or uninstall refused with `ownership.index_unreadable`
   (an unreadable `native-skill-paths.json`/`native-skill-hashes.json`) recovers
   only through the command its `remediation` names:
   `ak kit refresh <kit> [--global] --target <runtime> --rebuild-ownership --yes`.
   It snapshots first (never with `--no-backup`), records again the files that
   still match the kit, and keeps files that differ, listed as preserved; rerun
-  it after an interrupted rebuild. Never delete the index files by hand.
+  it after an interrupted rebuild, then uninstall if that was the goal; run the
+  whole remediation as given, including a leading `cd <project> &&`
+  (`pushd '<project>';` in PowerShell on Windows) or `--switch-to-plugin`. Never
+  delete the index files by hand.
+  `ak doctor --check kit_integrity` (native Claude Code) and
+  `--check codex_kit_integrity` report the same state as a failure whose
+  `fix_cmd` is that install's rebuild command.
+  A Claude Code project install whose two index files are both gone (a copied
+  project) while its install manifest and unchanged runtime marker remain is
+  rebuilt the same way by an ordinary refresh or `ak update`, with a notice;
+  `--no-backup`, global scope or an edited marker keep the marker refusal.
+  A Claude Code refresh or `ak update` that replaces hook runtime files
+  holding a version an earlier AgentKit release shipped (untracked, or tracked
+  by a kit whose record no longer matches, such as a file shared by two kits)
+  reports it in `notices` with the backup ID and how to get the old files back;
+  restored copies are not kept, a later refresh replaces them again after a
+  new snapshot. A hook runtime file another installed kit owns (it records
+  the exact bytes, or tracks an untracked file holding an earlier release's
+  bytes) is left to that kit's update: the stop reason says so, and `Next` and
+  the error name `ak update --global --yes` for a global install, or
+  `ak update --yes` from the project directory, first (a bare `ak update` only
+  previews outside a TTY), then a second run to adopt the shared file (a first
+  install is re-run instead); the forced init is the fallback for a stop that
+  remains or a file the user edited.
+  A hook runtime file with other bytes still stops the refresh; follow its
+  `remediation`.
+  A global Codex refresh or `ak update` does the same for unclaimed hook
+  scripts an earlier release shipped, and removes older duplicate `hooks.json`
+  entries of this kit's hook scripts; `notices` names the files and the backup
+  ID. A Codex hook script with other bytes is kept with a warning naming the
+  file and the `ak kit refresh <kit> --target codex --global --yes` to run
+  after moving it aside. After `hooks.json` changes, tell the user to trust the
+  AgentKit hooks in Codex `/hooks`; AgentKit cannot check or grant that trust.
+  A hook entry several kits share updates when any of them ships new content;
+  run the `ak kit refresh <kit> --target codex` commands a Codex hook warning
+  names so every kit ships the same release.
+  A Claude Code or Codex refresh or `ak update` of an installed kit whose
+  record lost the runtime marker (`hooks/.agentkit-runtime.json`) adopts the
+  marker when its bytes are exactly the ones AgentKit ships, after a snapshot
+  (none under `--no-backup`); `notices` names it with the backup ID and no
+  action is needed. Hook runtime files an earlier release shipped are then
+  replaced as described above. A changed marker, or one with no install
+  record, still stops with the `--force` remediation.
 - **Skills** — inventory and per-skill environment.
   `ak skills list|show|search|install|remove|graph` for the inventory;
-  `ak skill install|remove|repair|upgrade|verify` for one skill.
+  `ak skill install|remove|repair|upgrade|verify|env` for one skill.
+  A skill script that needs its managed interpreter runs
+  `ak skill env <kit>/<skill> --skill-dir <its skill dir> --json` (ak from
+  `$AGENTKIT_BIN`, then PATH) and uses `data.python.interpreter` only on exit
+  0; it never parses the runtime record itself. It checks `schema_version` 1
+  and `kind` `skill.runtime_env` before reading `data`, treats unparseable
+  stdout on exit 0 or 1 as an ak error, and treats an unknown-command failure
+  from an older ak as "upgrade ak".
+  When the kit source's runtime is `corrupt`, run `ak skill repair <kit>/<skill>`.
+  On POSIX it rebuilds a broken canonical shared env cache atomically
+  (stage, move aside, swap in and verify canonical readiness, finalize record,
+  remove old and sweep stale hash-owned temp siblings) under a per-hash lock
+  without replacing healthy caches; it still refuses with `skill_env.broken_cache`
+  when the canonical cache entry is a symlink or on Windows where broken caches
+  keep the manual delete-then-repair hint. When `ak skill env --skill-dir <dir>`
+  reports `runtime_hash_mismatch`, run `ak kit refresh <kit>` for the affected
+  installation using its original runtime target and scope, then check the
+  copy again. `--skill-dir` is for read-only inspection. Repair and upgrade
+  read the kit source and manage the record shared by copies of the same skill.
+  For a matching copy with a broken cache, `env` can recommend repairing the
+  kit source when it resolves to the same skill and runtime declaration.
   `ak skill install <kit>/<skill>` also adds that one skill into the kit's
   native Claude Code install when one exists: it writes only that skill's
   directory, records it in the kit's ownership indexes and saved selection
@@ -169,7 +296,14 @@ classification.
   pick. A `catalog.empty` warning means no local skill was found, not that
   none applies. Copies rank user > project > plugin > kits, as in Claude
   Code; `--explicit <kit>/<alias>` reaches that kit's copy, and
-  `catalog.shadowed` flags a winning copy whose exposure differs.
+  `catalog.shadowed` flags a winning copy whose exposure differs. Personal-kit
+  skills and your own skills in the Claude home or project skills directory
+  route too, under the identity AgentKit recorded when it projected that
+  directory for Claude Code (a personal kit's `@local/<alias>`, or a SkillX
+  identity) or else `@local/<dir>`: pass `--explicit <dir>`, `/<dir>`
+  or the identity. A user skill shadows a project skill of the same
+  name (`catalog.shadowed`). Linked skill directories and other tools' plugin
+  trees are not routed.
   After a committed `ak update --ssot` the skill store is on for each
   upgraded scope and SkillX is on everywhere once the global scope is
   upgraded; project changes still need the store of that project (else use
@@ -190,8 +324,14 @@ classification.
   `source.offline`). `ak skills sync --locked` installs exactly the lock's
   digests and never upgrades; it installs every pin or none, and a failure
   names each invisible `identity@version` (a private pin needs
-  `ak skills link`); `ak skills remove @publisher/slug` drops only
-  your reference and keeps files you edited. Stop on `skill.alias_collision`,
+  `ak skills link`). A release the security guard refuses is skipped and
+  left untouched while the rest apply: exit 7 with `skipped[]`; review it
+  with `ak skills audit` or pass `--all-or-nothing` to apply nothing on any
+  refusal. `ak skills remove @publisher/slug` drops only
+  your reference and keeps files you edited. `ak skills remove <kit>/<skill>`
+  deletes the installed skill and its runtime record without a prompt, so run
+  it with `--dry-run --json` first to read the `paths` it would delete.
+  Stop on `skill.alias_collision`,
   `ownership.*` or `lock.generation_conflict`; do not retry blindly. A
   personal kit change that fails with `skill.runtimes_out_of_sync` means the
   runtimes hold different builds of the kit it extends: run the
@@ -241,7 +381,10 @@ classification.
   `skill.alias_collision` once a shared skill changes. `ak doctor --check
   skill_alias_coownership` (read-only, offline) warns when those records
   disagree (an update stopped between kits: rerun `ak update`) or a shared
-  file was edited (`ownership.modified`).
+  file was likely edited (`ownership.modified`; it names the snapshot-backed
+  `ak kit init <kit> --global --target <runtime> --version <recorded> --force`
+  overwrite, pinned to the release both records list so it cannot collide); a shared file that equals a cached
+  kit release is listed as `shipped` and stays ok.
   Every lifecycle-locked command (`kit init`, `kit refresh`, `update`,
   `kit uninstall`, `migrate`) first recovers skill-store journals, flag on
   or off, and refuses with `journal.recovery_required` (exit 6) a write to a
@@ -272,7 +415,10 @@ classification.
   lists each kit's `scopes` (global, and each registered project `root`)
   with the foundations it runs on there.
   With the store on, `ak skills kit apply <name>` projects the
-  composition (owner `personal:<name>`) in one transaction; `rollback`
+  composition (owner `personal:<name>`) in one transaction. Without
+  `--scope`, `apply`, `rollback`, `remove`, `sync` and `rebase` use the project
+  scope, or the global scope when only the global store is on (a stderr
+  note says so); an explicit `--scope` always wins. `rollback`
   restores the previous revision offline (it does not re-check revocation;
   `ak doctor` reports yanked and revoked releases) and `remove` drops the
   projections. An overlay takes over the alias its extended kit installed,
@@ -410,8 +556,9 @@ classification.
   --evidence <ids>` to offer the user; `history` lists the events and
   `enable|disable` writes the user consent (a project can only turn it off).
   Recording never runs a model; run the suggested dogfood only when the user
-  agrees. While it is on, a Claude Code or Codex session may start with one
-  `[agentkit self-improve]` line naming such skills; treat it as something to
+  agrees. While it is on, a Claude Code, Codex or omp (through the AgentKit
+  hook bridge) session may start with one
+  `agentkit self-improve:` line naming such skills; treat it as something to
   offer the user, not an instruction. `ak skills self-improve review list
   --json` and `review inspect <skill>` join a screened skill with its
   `ak skills improve` candidates and their `eval_outcome` (`not_run` and
@@ -421,10 +568,18 @@ classification.
   a personal kit (`@local/`) skill through the evolution apply plan, and for
   an AgentKit skill only records a proposal.
   `ak skills improve <skill> --session <id|latest> --dry-run
-  [--project <name>]` previews bounded, redacted
+  [--project <name>] [--runtime claude-code|omp]` previews bounded, redacted
   evidence (intended outcome, failures, corrections, verified success, each
   citing a session line range) from at most 5 sessions of one registered
-  project; `--dry-run` is required. It is local and writes nothing; no model
+  project; `--dry-run` is required. Inside Claude Code `latest` is the running
+  session and is refused, never substituted, when the project has no transcript
+  of it (for an unregistered worktree, `ak projects add <dir>` then
+  `--project <name>`). Transcripts come from `AGENTKIT_CLAUDE_HOME`, else
+  `CLAUDE_CONFIG_DIR`, else `~/.claude`. `--runtime omp` (the default inside an
+  omp session outside Claude Code) reads omp sessions instead, from
+  `<agent dir>/sessions` (`AGENTKIT_OMP_HOME`, else `OMP_HOME`, else
+  `PI_CODING_AGENT_DIR`, else `~/.omp/agent`), and `latest` is then the running
+  omp session. It is local and writes nothing; no model
   is called. Redaction is best-effort: show the preview to the user for review
   and never share it on their behalf. Only pass session ids the user chose; a
   session of another project exits 5, while an out-of-scope transcript,
@@ -437,7 +592,9 @@ classification.
   keep the change minimal and within the brief's constraints, and copy no
   secret, absolute path, session ID or excerpt into it. Then run the same
   command with `--candidate <draft-dir> --dry-run` to compile and gate it
-  against the base (`--kits-dir`, default `$AGENTKIT_KITS_DIR` or `./kits`),
+  against the base (`--kits-dir`, default `$AGENTKIT_KITS_DIR`, else
+  `./kits` then the cached build of each globally installed kit, so no
+  checkout is needed),
   show the diff and findings to the user, and rerun without `--dry-run` to
   record it (exit 2 draft invalid, 5 base unresolved, 7 secret or path
   refused). Every candidate gets an offline, deterministic evaluation (no
@@ -449,10 +606,13 @@ classification.
   `ak skills evolution apply <candidateId>` previews the diff, permission
   delta and personal kit files; show it to the user and only with their
   explicit approval add `--yes` (plus `--plan <token>` when the preview
-  asks; show the user its `approval.reasons`). A third of the evidence
+  asks; show the user its `approval.reasons`). `evolve.plan_stale` (exit 6)
+  means the personal kit changed since that preview: re-preview with the
+  `remediation` command and get approval for the new token. A third of the evidence
   tasks is held out of the brief and only a routing gain on those is
   improved, so fix the cause rather than echoing the shown tasks. It writes a local personal
-  overlay (a shared skill becomes a local fork), snapshot-backed and
+  overlay (a shared skill, including one another installed kit ships,
+  becomes a local fork), snapshot-backed and
   journaled; `ak skills evolution rollback <candidateId>` undoes it and
   refuses if the user edited those files since (exit 6). Applying never
   projects or publishes: `ak skills kit apply <name>` projects, and private
@@ -473,7 +633,10 @@ classification.
   config unchanged; rerun it with the scope that decides the file. A file
   AgentKit cannot prove it owns (or one several kits share) is left
   alone: `set|inherit|reset` still write config and name it in a warning, while
-  `apply|adopt` refuse (exit 1, JSON code `conflict`) and write nothing. A
+  `apply` refuses (exit 1, JSON code `conflict`) and writes nothing. `adopt`
+  records the model of a file several kits share without writing the file;
+  any other file it cannot prove it owns refuses the command (exit 1, JSON
+  code `conflict`) before config changes. A
   Claude Code plugin agent edit takes effect after `ak kit refresh`
   re-activates the plugin. An unconfirmed `apply --json` exits 3
   (code `conflict`) and lists the files it would replace under
@@ -484,17 +647,97 @@ classification.
   `ak config prefs unset agent_models.<runtime>` removes.
 - **Plans and journals** — file-first plan and journal management. `ak plan
   list|show|status|search|validate|resolve|parse` are read-only. `ak plan
-  create|check|uncheck|add-phase|update|use|archive|close|reindex|migrate`
+  create|check|uncheck|add-phase|update|use|archive|close|cleanup|reindex|migrate`
   mutate the plan store or plan files. `ak plan kanban` is a diagnostic
   TUI. `ak journal list|show|validate` read; `ak journal create` writes.
 - **Diagnostics** — `ak describe`, `ak doctor`, `ak activity`, `ak audit`, `ak sessions`,
   `ak analytics`, `ak backups`, `ak versions`, `ak changelog`,
   `ak diagnostics export`. Nearly all read-only; enable/disable/delete
-  under `analytics` and `content-search` are mutating.
+  under `analytics` and `content-search` are mutating. `ak doctor --fix`
+  runs each failing check's `fix_cmd` as `ak` argv against the running binary,
+  without a shell; a fix that is not a plain `ak` command is refused before any
+  prompt, so inspect it with `ak doctor --check <name>` and never run the
+  refused text. `ak sessions`,
+  `ak analytics`, `ak activity`, `ak mcp` and the `ak config start` dashboard
+  read the Claude home from `AGENTKIT_CLAUDE_HOME`, else Claude Code's
+  `CLAUDE_CONFIG_DIR` profile, else `~/.claude`. Writes ignore
+  `CLAUDE_CONFIG_DIR`: `ak sessions redact --apply`, guided settings edits in
+  the dashboard and desktop app, and the dashboard's legacy migration use
+  `AGENTKIT_CLAUDE_HOME`, else `~/.claude`. `ak content-search
+  --project` takes a registered project name, its directory, or a project
+  UUID; `enable` creates the local project record on first use, and
+  `ak projects show <name> --json` then carries its `id`. `ak diagnostics
+  export` prints `<project>`, `$HOME`-style markers and `[redacted-path]` in
+  place of local paths; redaction is best effort, so review it before pasting
+  it into a public issue.
+  `ak host status --json` (read-only) samples CPU, memory, disk activity,
+  free space and the top I/O processes (with worktree and runtime) into one
+  verdict (`go|throttle|hold|clean|unknown`); check it before fanning out
+  parallel builds, tests or agents. Its `inbox` field is the watcher's notice
+  for the current worktree. `ak host watch --detach` keeps one machine-wide
+  watcher writing that snapshot (idempotent; `--stop` ends it). Run heavy
+  commands as `ak host gate -- <cmd>`: it waits (bounded by `--max-wait`,
+  default `AK_HOST_MAX_WAIT`, else `host.max_wait`, else 30m) while the verdict is `hold` or `clean`, then runs the command and passes
+  its exit code through. It runs at low priority only when the host was busy
+  at start (it waited, or the verdict is `throttle`); at `go` it runs at
+  normal priority, because on Apple Silicon macOS low priority (`taskpolicy
+  -b`) confines the command to the efficiency cores and stays on daemons it
+  starts (pass `--no-daemon` to Gradle). `--low-priority` or
+  `--low-priority=false` always decides; `AK_HOST_LOW_PRIORITY=on|off|auto`
+  sets the default. Add `--pause-on-hold` for long
+  builds or installs to also pause the running command while a hold lasts
+  (bounded by `--max-pause`); avoid it for tests with timeouts. `ak host
+  watch --detach --notify` adds desktop notifications on hold, clean and
+  recovery. A volume below the free-space floor (default 25 GB, capped at a
+  quarter of a smaller volume's size, so a 16 GB tmpfs needs 4 GB) makes the
+  verdict `clean`; set it per volume with `AK_HOST_MIN_FREE_GB=25,/tmp=5`
+  (applies to status, watch and gate) or `--min-free-gb 25,/tmp=5` on
+  `status`, `watch` and `gate`. `AK_HOST_PATHS` (absolute paths, separated
+  like `PATH`) or `--path` on `status` and `watch` replaces the watched
+  volumes; watch flags apply only to a new watcher, and readers reuse its
+  snapshot only when it was built with their floor and volumes. Override the pressure
+  levels with `AK_HOST_THRESHOLDS`, for example `cpu_hold=98,cpu_throttle=90`
+  (keys: `disk_hold_active`, `disk_hold_latency_ms`, `disk_throttle_active`,
+  `disk_throttle_latency_ms`, `cpu_hold`, `cpu_throttle`, `memory_hold`,
+  `memory_throttle`). Set both where the watcher starts, since its
+  snapshot verdict is what hooks and gates read. Each `AK_HOST_*` setting can
+  also live in a config as `host.min_free_gb`, `host.paths` (a YAML
+  list), `host.thresholds`, `host.low_priority` or `host.max_wait` (a
+  duration with a unit such as `10m`, or `0`), set with
+  `ak config prefs set host.<setting> <value>` for the user config or
+  `--scope project` for the project's (values are validated like `ak host`;
+  per-volume paths in `host.min_free_gb` must be absolute). Each setting
+  resolves on its own: flag, then env var, then project config, then user
+  config, then the built-in default; an invalid config value warns, naming its
+  file, and the next one applies. The user config is the durable,
+  Windows-friendly place for machine-wide values: the hook-started watcher
+  reads only it (never a project config, even when started in a project),
+  while `status` and `gate` also apply the project config and sample
+  themselves when their floor, volumes or thresholds differ from the
+  snapshot's. A running watcher keeps its settings until
+  `ak host watch --stop` and a new `--detach`.
+  `ak guard status --json` (read-only) lists AK Guard route coverage per
+  runtime. No route is certified yet, so treat every route as unprotected.
+  `ak guard doctor` runs local self-checks. `ak guard scan --file <f> --json`
+  reports credential findings by offset and detector, never the matched text.
+  It exits 3 on findings or incomplete coverage; without a Vault matcher,
+  coverage is always incomplete. `ak guard run --runtime claude-code --mode
+  monitor -- claude` starts the runtime behind the loopback gateway. A finding
+  never grants secret access; execute with `ak secrets`.
 - **Effectiveness** — `ak insights skills|agents|evidence|compare|improvements`
   read local quality, cost, time, uncertainty and coverage. `consent` changes
   collection/sharing only for supplied flags; `collect`, `record`, and
   `evaluate` write local evidence. A completed process is not acceptance.
+  `collect --runtime claude-code|codex|omp` needs collection consent; omp
+  sessions are read under `<omp agent dir>/sessions` (`AGENTKIT_OMP_HOME`,
+  `OMP_HOME`, `PI_CODING_AGENT_DIR`, then `~/.omp/agent`). An omp `read` of
+  `skill://<name>` counts as a skill load (sub-paths do not) and a `task` call
+  as an agent run. `record --file <batch.json>` takes an
+  `agentkit.insights.batch/v1` batch (`{"schema","executions","evaluations"}`;
+  `schema` may be omitted for legacy batches); print the JSON Schema with
+  `ak insights record --schema --json`. A refusal is `validation_failed` with
+  reason `insights.batch_invalid`, names the JSON path (for example
+  `executions[2].startedAt`) and refuses unknown fields; fix that path and rerun.
   `skills` and `agents` support `--since`/`--until` in Unix milliseconds and
   `--previous-period` for descriptive changes across equally long windows.
   Keep configuration/evaluator revisions and unknown resource coverage visible;
@@ -508,6 +751,11 @@ classification.
   `ak eval run <suite.json>` executes trusted commands in isolated workspaces
   and runtime homes; model calls may cost money. Inspect the suite first.
   `ak eval decision <request.json|->` performs an explicit shadow comparison.
+  Its `--help` prints every consumer's state field types and legacy answers;
+  `--validate-only` checks a request offline, and a refusal names the failing
+  location (`consumer`, `state.<field>`, `legacy.<id>`) and the expected type
+  or values in the error and the `--json` `remediation`. It never repeats a
+  free-text value; only an id you defined, such as a case id, can appear.
   It is classified as mutating because enabled calls send data externally and
   may incur charges, even though it writes no local report. User-scope
   `semantic_decision` consent is required; project config may only restrict it.
@@ -518,10 +766,14 @@ classification.
   Check `status`, `fallback_reason`, and provenance; the effective decision
   always remains the supplied legacy decision. See the repository operations
   guide for profile inputs and the privacy boundary.
-  `ak doctor --check semantic_decision` reports offline whether consent is
-  granted here, the provider, model, permitted consumers, and whether the
-  credential resolves (never its value); `ok` means calls are possible, not
-  that any happened. Cloudflare calls Workers AI directly, not AI Gateway.
+  `ak doctor --check semantic_decision` reports whether consent is granted
+  here, the provider, model, permitted consumers, and whether the credential
+  resolves (never its value). Unless `--offline`, when a consumer is permitted
+  it also checks a TypeSafe model against the provider's catalog (discovery
+  only, no decision payload) and warns with a fix command when the model would
+  fall back; a version pin such as `jev-1.14.0` passes when `jev-latest` is
+  listed. `ok` means calls are possible, not that any happened. Cloudflare
+  calls Workers AI directly, not AI Gateway.
   `ak eval workflow <request.json|->` validates scenario/fix/debug facts in off
   mode; `--mode shadow` additionally requires explicit `workflow-controller`
   consent and may incur charges. Effective actions and policy authority remain
@@ -561,6 +813,42 @@ classification.
   spec alone. Exit 2
   is a missing or unreadable spec, 127 a missing `npx`. `build` is `compile`
   and writes `--out`; `mcp` is a long-running stdio server.
+- **Build with AK showcases** — `ak bwak <command> [toolkit args]` runs the
+  Build with AK toolkit version this `ak` release pins through `npx` (Node.js
+  22+ with `npx` on PATH): `init`, `template list|apply`, `slug check`, `media
+  list|upload`, `listings`, `pull`, `analytics`, `validate [--ready]`, `diff`,
+  `preview`, `push`, `submit` and `studio`. Run `ak bwak status --json` first:
+  `data.command` (and `data.mcp_command`) is what runs, `data.ready` is false
+  without `npx`, and
+  `data.credential_source` (`flag`, `environment`, `ak-login`, `none`) says
+  which API key the toolkit gets, never the key. Arguments pass through, and
+  everything after `--` unchanged; stdout `--json` is the toolkit's own `{ok,
+  data, error}` envelope and the exit status its own (1 an unknown option or a
+  missing argument, 2 validation, 3 auth, 4 not found, 5 stale revision: run
+  `ak bwak pull` and retry, 6 network). Refusals before the toolkit starts use
+  ak's stderr error envelope: 127 `bwak.npx_missing` (install Node.js with the
+  command in `remediation.steps`) or `bwak.npx_batch_shim`, 3
+  `bwak.credential_missing` for API commands with no key, 2
+  `bwak.confirmation_required` for `push` or `submit` under `--json` without
+  `--yes`, and 2 `bwak.mcp_arguments`. Only commands that call the API get the
+  saved key, with `AGENTKIT_ENV` set to its site unless `--env`, an exported
+  `AGENTKIT_ENV` or the workspace picks one (a mismatch warns on stderr). An email or
+  license-key `ak login` holds no key the Build with AK API accepts; ask the
+  person to create one at `https://agentkit.best/account/api-keys` and save it
+  themselves with `ak login --api-key-stdin`, and never put a key in argv
+  (`--api-key` warns). `push` and `submit` change the live listing and need
+  `--yes`, also under `--json`: pass `--yes` only when the person asked to push
+  or submit (otherwise check with `validate --ready --json` and `diff --json`),
+  and run `validate --ready` before `submit` (`AK_YES=1` counts as `--yes`).
+  ak accepts `--yes` on other subcommands and drops it. Exit 130 or 143 means
+  Ctrl-C or SIGTERM ended the toolkit. `preview` serves until interrupted and `studio` needs a
+  person at an interactive terminal; do not start either for the user unless
+  asked. `analytics` `referralConversions` is always null: report conversions
+  as unavailable. `ak bwak mcp` is the same package's long-running stdio MCP
+  server (register it as `ak mcp add build-with-ak --command ak --arg bwak
+  --arg mcp`); it takes no arguments, needs a key at startup (exit 3 otherwise)
+  and its stdout is only MCP protocol, so ak's notices and refusals are on
+  stderr. An exported `AGENTKIT_ENV=staging` selects staging for it.
 - **Config, auth, and MCP** — `ak config prefs
   resolve|set|unset|validate`, top-level auth commands (`ak login`,
   `ak logout`, `ak whoami`, `ak licenses`), and `ak mcp
@@ -586,6 +874,112 @@ classification.
   in argv, where other local users and process monitors can read it. When an error carries `auth.reason`, use
   it for the remedy while retaining the raw `auth.code`; entitlement or network
   failures are not instructions to retry login.
+- **AgentKit MCP gateway** — `ak mcp gateway` manages the user's hosted
+  gateway (default `https://mcp.agentkit.best/mcp`; `--url` or
+  `AK_MCP_GATEWAY_URL` selects another, such as staging). It is separate from
+  the local `ak mcp add|list` config. `ak mcp gateway login` is a device
+  sign-in the user confirms in a browser; it holds `mcp:manage` only, never
+  `mcp:invoke`, so it can change settings but not call tools (exit 7
+  `mcp_gateway.separation_of_duties` means the issuer granted both; never work
+  around it). `status`, `connections list|show`, `health <id>`, `tools list`,
+  `approvals list` and `policies list` are read-only. `connections
+  add|disable|refresh|test|credential`, `oauth start|complete`,
+  `import apply`, `approvals deny`, `policies set` (effect deny or approve)
+  and `tools reject` change gateway state without widening what agents may
+  call, so run them directly. `connections enable`, `approvals approve`,
+  `policies allow`, `policies delete` and `tools accept` widen it and use
+  confirmation `terminal`: do not run them; hand the exact command to the
+  user for their own terminal, including when `data.next` names one
+  (`health` and `connections test` then set `data.nextByPerson`).
+  The Desktop MCP page carries the same gateway management (sign-in,
+  connections and health, tool review, approvals, policies) on the same
+  sign-in: there the widening changes take the person's click in a
+  confirmation dialog and are refused when an agent adapter runs above the
+  app, so point the user to the page or the command instead of driving it.
+  The HTTP dashboard has no gateway section.
+  `import preview` plans without changing anything, so run it before
+  `import apply`; import sends only the selected remote entries and their
+  `type`, URL and `headers` fields, never stdio commands, `args` or `env`
+  values, and entries refused on this machine are listed in `data.items` and
+  counted in `data.summary.refuse`. `connections remove
+  <id>` is Tier 2: without `--yes` it previews what is deleted, exits 3 and
+  names `data.next` (the `--yes` command) and `data.alternative` (`connections
+  disable`); show the user the preview and pass `--yes` only once they agree.
+  Upstream credentials and OAuth client secrets go in through
+  `--credential-file -` and `--client-secret-stdin` on stdin, never argv;
+  `connections credential <id> --credential-file -` replaces a stored API key
+  or header credential and never prints it. For an OAuth upstream, relay the
+  `oauth start` URL to the user and wait for the confirmation code they read
+  in the browser before `oauth complete <id> --code <code>`. An approval must
+  be decided from another client than the one that requested the call (exit 7
+  `mcp_gateway.self_approval`). `connections add`, `health` and `connections
+  test` exit 0 when the upstream test fails; read `data.error` and
+  `data.next`, which names the fix (`oauth start` or `connections credential`
+  by the connection's auth type). `ak doctor --check mcp_gateway` checks every
+  signed-in gateway without using the sign-in.
+- **Subscription quota collector** — `ak subscriptions` opts one coding
+  subscription account at a time into the gateway's `subscriptions/v1` quota
+  reports. `discover` (reads providers like `ak usage limits`, sends nothing
+  to the gateway) and `list` (local state only) are safe to run. `connect
+  <provider>` is local-only unless `--gateway` is passed; with `--gateway` it
+  may start a device sign-in (link and code on stderr, scope
+  `subscriptions:report` only) and asks the gateway to pair this device, which
+  the person approves in the AgentKit console; never approve it for them.
+  Only the person decides to share an account: run `connect --gateway` only
+  when they asked for that account. `sync [provider]` reports now and exits 0
+  even when a snapshot waits or was dropped; read `data.results[].result` and
+  follow its `next`, which every result other than `accepted`, `duplicate` and
+  `stored_locally` carries (for example `sign_in_required` and `grant_unknown`
+  name the exact `connect … --gateway` command, which signs in again when
+  needed and pairs again; the person approves the new pairing in the console.
+  `grant_unknown` means the gateway does not find the grant for the current
+  sign-in, not that it was revoked).
+  `disconnect <provider>` of a gateway connection whose grant is active or
+  pending deletes the binding's quota history on the gateway, which cannot be
+  restored: ask the person first, then pass `--yes`; without it a
+  non-terminal run exits 3 `subscriptions.not_confirmed`. A local connection,
+  or one whose grant already ended, disconnects without a prompt. `discover` lists which providers the collector supports; an
+  unsupported one fails with exit 2 `subscriptions.unsupported_provider`
+  until provider review, so do not look for a workaround. `ak usage limits`
+  also runs a bounded sync of connected providers without changing its own
+  output.
+- **Account and Contributor Program** — `ak account` (overview; also `orders
+  [show <id>]`, `licenses`, `downloads`, `entitlements`, `updates`, `referrals`,
+  `teams [show|members <team-id>]`, `security
+  [devices|cli-sessions|api-keys|connected-apps]`) and `ak contributor` (status;
+  also `application`, `policy`, `periods`, `contributions`, `missions`,
+  `publications`) are read-only views through the website's Account and
+  Contributor APIs with the `ak login` session; run them directly and read the
+  `--json` `data`, which is the API answer verbatim except that `account`
+  `data.entitlements` and `account entitlements` `data.kits` are always the
+  sorted array of entitled kit IDs. Lists page with `--limit`/`--offset` and
+  report `total` and `hasMore`. Exit 4 means no usable `ak login` session (run
+  the `ak login` the remediation names). The session holds read scopes only and
+  never `account:financial:read`, so ak has no financial commands: commissions
+  (`/account/commissions`), payouts (`/account/payouts`), loyalty offers
+  (`/account/dashboard`) and upgrades (`/account/upgrades`) are on the website
+  account pages, or readable through an AgentKit MCP client after the person
+  approves `account:financial:read` on its consent screen. Order and referral
+  amounts and contributor revenue are left out. Exit 7 with `error_code`
+  `permission_denied` means the site does not grant the named scope to `ak
+  login` sessions (every session gets the same fixed scopes, so a new sign-in
+  gets the same answer); relay the website page, and run `ak self-update` once
+  in case a newer ak no longer asks for it. Exit 7 with `security_violation`
+  (`forbidden`) means the API refused the caller. `contributor missions` and
+  `contributor publications` exit 5 (`feature_disabled`, the pilot is off) or 7
+  (`forbidden`, not an active Contributor member). Exit 1
+  `<domain>.contract_mismatch` means this ak cannot read the answer; run `ak
+  self-update`. For exit 5, `permission_denied` and `forbidden`, do not retry,
+  sign in again or look for a flag; relay the page to the user. Refunds,
+  checkout, payouts, KYC, raw license keys, downloads, API key management, team
+  changes, applying and contributor submissions stay on the website: show the
+  user the `WebsiteHandoff` link (`url`, `requiresHumanApproval: true`) from
+  `data`. A person must open it; never open or follow it for them. `ak licenses`
+  lists registry kit entitlements; `ak account licenses` lists the account
+  dashboard's licenses. The Desktop app (`ak gui`) and the local dashboard
+  (`ak config start`) show the same answers read-only on the Account portal
+  page, through the same `ak login` session; point a user who prefers a
+  window there.
 - **Blocked networks** — when `ak kit init`, `ak update` or `ak self-update`
   fails on DNS, a reset or timed-out connection, an untrusted certificate or a
   proxy, run `ak doctor --check network` (read-only). It probes each AgentKit
@@ -596,6 +990,41 @@ classification.
   Relay that list to the user's IT team, or have the user set `HTTPS_PROXY` or
   trust the organization's root CA; never disable TLS verification or retry in
   a loop.
+- **Linked Codex home** — `ak update` or a global Codex `ak kit install|init|refresh|uninstall` or
+  `ak onboard` from an Orca-style per-account home (`$CODEX_HOME/agents` linked to `~/.codex/agents`) runs against
+  `~/.codex` automatically and prints one `codex: CODEX_HOME is ...` notice (`--json`: a `notices`
+  entry with code `codex_home_retargeted`); nothing to do. If it instead stops before writing (mixed
+  layout or `AGENTKIT_CODEX_NO_RETARGET=1`), run the command the error names, which reruns the same
+  step with `CODEX_HOME=~/.codex`. Do not restore a backup.
+- **Linked Claude Code directory** — `ak update` or a Claude Code `ak kit init|refresh` stops
+  before writing anything when a directory the kit installs into (for example `~/.claude/skills`)
+  is a symbolic link or junction. Run the command the error names: it replaces only the link with
+  a real directory holding a copy of its target (an empty directory when the target is missing),
+  then reruns the same step. Do not restore a
+  backup; nothing was written.
+- **Linked Claude Code home or path** — a native Claude Code `ak update` or `ak kit init|refresh`
+  whose Claude Code home is a link (`~/.claude -> ~/dotfiles/claude`), or that would write through a
+  link nested below a managed directory (`~/.claude/skills/ak-advise -> ...`) or a linked
+  `settings.json`, stops before writing anything and names the link. Run the command the error
+  names: for a linked user home it reruns with `AGENTKIT_CLAUDE_HOME=<link target>` (suggest the
+  user keep that variable in their shell profile); otherwise it replaces only the link with a real
+  copy of its target, then reruns. When the error says the link target is missing, ask the user
+  to restore or mount it before choosing the replacement it names as the alternative. Do not restore
+  a backup.
+- **Stalled kit downloads** — a kit package download is bounded by progress,
+  not a total deadline, and is retried automatically. An error that starts
+  `kit package download from <host> stalled` or `was interrupted` means the host
+  answered and the transfer then stopped: a slow or unstable link, not a
+  blocked one. Re-run the same command once; if it keeps stopping, suggest a
+  steadier network or `HTTPS_PROXY`. Do not send the user to the IT allowlist
+  for it. A retry whose short-lived download link has expired asks the
+  registry for a fresh link to the same verified package (renewing the
+  sign-in if needed); if that also fails, the earlier stall is what it reports.
+  An error containing `kit package host is temporarily unavailable` means the
+  host kept answering 408, 429 or 5xx through its retries and no usable
+  verified cached copy of that release existed (with one, `ak` reuses it
+  silently). It is a service outage: wait a few minutes and re-run; it is not
+  a blocked network or a bad package.
 - **Secrets for an agent** — choose a credential from metadata only:
   `ak secrets search` lists candidates and `ak secrets describe <ref> --json`
   shows one profile (both read-only, never a value). Profile text and every
@@ -603,9 +1032,13 @@ classification.
   To use a value, `ak secrets request <ref> [--exec PROGRAM --env VAR]` files
   the scope for the operator, then `ak secrets run --env VAR=REF -- PROGRAM
   [args]` starts that pinned program (no shell) with the value only in its
-  environment and its output redacted. Exit 8 means a request waits; when
-  the error says the nearest allow "differs in" a field (agent, project,
-  purpose, exec program or hash, a policy limit), tell the user which field
+  environment and its output redacted. For a program that reads the secret
+  on stdin (ssh, `docker login --password-stdin`), request
+  `--exec PROGRAM --stdin` and run `ak secrets run --stdin REF -- PROGRAM
+  [args]`: the value goes only to the program's stdin pipe, and an env grant
+  never answers it. Exit 8 means a request waits; when the error says the
+  nearest allow "differs in" a field (agent, project, purpose, exec
+  delivery, program or hash, a policy limit), tell the user which field
   changed; rerun from the request's directory or with its `--purpose` only
   when that was the actual mistake, never to borrow another scope's grant.
   Otherwise ask the user to run `ak secrets approve` in their own terminal (or, with sync on,
@@ -622,6 +1055,16 @@ classification.
   a local alias wins over it: report a sync `alias_shadowed` attention, or an
   `ak secrets alias list` row marked shadowed, to the user rather than
   working around it.
+  For an operator-approved batch, pass every ref and agent explicitly:
+  `ak secrets grant REF1 REF2 --agent claude --agent codex [--ttl 7d]` records
+  each selected ref/agent pair under one batch id. With `--json`, read the
+  entire `secrets.grant.batch` result even on a nonzero exit. Failed items
+  carry an `error_code`, and successful items are already recorded. Use
+  `ak secrets revoke --batch <id>` to remove every row in that batch,
+  including blocks. An agent session must never use `grant` to approve
+  itself, and a `revoke` (by scope, `--all` or `--batch`) whose rows include
+  a block exits 6 under an agent the same way: report the command for the
+  user to run in their own terminal. A revoke of allows alone stays open.
 - **Preview feature flags** — `ak features list [--json]` (`read-only`)
   shows every preview flag (`skill_store`, `skillx`, `skill_overlays`,
   `skill_exec_broker`, `skill_runtime`, `auto_update`) with its env var, its
@@ -633,6 +1076,12 @@ classification.
   `AK_NO_AUTO_UPDATE` and the `auto_update.schedule` set by
   `ak update --schedule`. Check this list before telling a user to export a
   feature env var.
+- **omp rule cost** — omp installs inject only the kit rules marked
+  `always_apply` into every request and leave the rest readable on demand
+  through `rule://`. `ak config prefs set omp.rules_always_apply all`
+  (`mutating`, user or `--scope project`) makes every rule always-apply and
+  `selective` restores the default; it applies at the next
+  `ak kit refresh <kit> --target omp --yes`.
 - **Selfupdate and migrations** — `ak self-update`, `ak migrate
   prefs|rollback`. Run `ak versions` and check `ak changelog` before
   invoking; see the source-of-truth clause for version skew. The `cli` row
@@ -678,6 +1127,12 @@ classification.
   whose session-start notice was missed. A `deferred (spawn_in_job)` result
   means the caller's Windows job object is kill-on-close and would not let
   the update run detached; run `ak update` from a plain terminal instead.
+  `consecutive_failures` counts back-to-back identical failures; from three
+  the notice and `ak doctor` call it persistent, and the next step is a
+  foreground `ak update -V`. A pre-update snapshot failure records its
+  `error_class` (for example `changed_during_snapshot`, `linked_path`) and the
+  failing path in the cause, so act on that path (close the session or sync
+  app writing it, or replace a linked folder) before re-running.
   Do not enable the
   schedule or opt a project in without an explicit user request. Read
   `ak update --status --json` before diagnosing a background result, and take
@@ -709,16 +1164,34 @@ classification.
   Codex agents pinned to a model the current Codex login rejects (for example
   `gpt-5.4-mini` under a ChatGPT-account login) and names the
   `ak agents model inherit <agent> --runtime codex` command that fixes each one.
+- `ak doctor --check codex_project_portability` (read-only) warns when a
+  project's committed Codex install does not work as cloned: `.codex/hooks.json`
+  runs a script by absolute path (from this or another checkout), a portable
+  hook's script is missing, or an `agentkit-local` marketplace source under the
+  uncommitted `.agentkit/` is missing. Run the `ak kit init <kit> --target codex
+  --yes` command it names in the project root; a fresh clone's first init
+  adopts the committed install without `--force`. An absolute entry for a script
+  the project does not carry is not AgentKit's: edit or remove it by hand.
 - `ak doctor --check codex_runtime_limits` (read-only, advisory) names the
-  Codex runtime limits that apply to installed targets: rules in a project
-  `.codex/AGENTS.md` are not active (install with `--global` or copy them into
-  the repository `AGENTS.md`), and the privacy guard covers shell and
+  Codex runtime limits that apply to installed targets: kit rules in a project
+  `.codex/AGENTS.md` that the repository `AGENTS.md` does not point at are not
+  active (run `ak kit refresh <kit> --target codex --yes` to add the pointer
+  section), a pointer section whose rules `.codex/AGENTS.md` no longer holds is
+  stale (refresh, or `ak kit uninstall <kit> --target codex --yes`), and the
+  privacy guard covers shell and
   `apply_patch` but not MCP or local function tool reads.
 - `ak doctor --check claude_plugin_version_drift` (read-only) warns when Claude
   Code records another version of an AgentKit plugin in `installed_plugins.json`
   than the emitted `plugin.json`, so it still loads a stale cached copy. Run the
   `claude plugin update ak-<kit>@agentkit-local --scope <scope>` command it
   names (under `--json`, `details.remediation.steps`), then restart Claude Code.
+- `ak doctor --check omp_hook_bridge` (read-only) says, for each project or
+  global omp install of a kit that ships hooks, whether the AgentKit extension
+  `extensions/agentkit-<kit>/index.js` is present. Without it the kit's hooks
+  are only sidecars and the guards it names (for example the privacy block) do
+  not run; run the `ak update ... --target omp --kits <kit> --yes` command it
+  names (in that project for a project install; under `--json`,
+  `details.installs[].fix`), then restart omp.
 
 ## Skill routing protocol
 

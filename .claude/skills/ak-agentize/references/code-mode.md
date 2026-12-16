@@ -101,6 +101,7 @@ Package the Code Mode executor in Docker; on Kubernetes prefer `RuntimeClass` wi
 
 ## Related
 
+- This file owns building a Code Mode server. Using a runtime's native Code Mode as a consumer is owned by the context-engineering skill's code orchestration reference.
 - `mcp-transports.md` — Streamable HTTP / stdio wiring
 - `deployment-guide.md` — Cloudflare Workers / Docker targets
 - `oauth-streamable-http.md` — OAuth for remote HTTP MCP

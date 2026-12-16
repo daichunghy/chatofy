@@ -64,7 +64,7 @@ Flags:
 **Write path** (single canonical destination):
 
 ```text
-plans/handoffs/<slug>-<YYYYMMDD-HHmm>.md
+plans/handoffs/<YYYYMMDD-HHmm>-<slug>.md
 ```
 
 - Slug is derived from the `[task focus]` string when provided, otherwise

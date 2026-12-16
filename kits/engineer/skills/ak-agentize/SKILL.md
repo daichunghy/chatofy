@@ -7,7 +7,7 @@ keywords: [agentize, mcp, cli, monorepo, npm, cloudflare, oauth, openapi, discov
 argument-hint: "[feature-or-module] [--both|--mcp|--cli] [--auto|--ask] [--ultra] [--advice] [--yagni]"
 metadata:
   author: agentkit
-  version: "2.0.2"
+  version: "2.0.3"
 ---
 
 # Agentize

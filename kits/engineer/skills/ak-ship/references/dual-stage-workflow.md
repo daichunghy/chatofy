@@ -11,6 +11,9 @@ beta stage first, then a gated stable stage, never in parallel.
 - Composes with `--advice`, `--merge`, `--social`, and the skip flags. Each
   stage applies the composed flags with its own canonical mode semantics
   (beta stage skips docs update; stable stage runs the full official pipeline).
+- Step 5b merge risk runs fully in the beta stage. In the stable stage it only
+  scores against the stable target, with no mitigation, and reuses the beta
+  card when the diff is unchanged (see `merge-risk.md`).
 - `--dry-run` simulates the beta stage only and reports the stable stage as
   `not-simulated` — a dry-run cannot know the beta merge outcome the stable
   stage is gated on.

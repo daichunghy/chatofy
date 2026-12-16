@@ -16,7 +16,7 @@ Workflow from task/issue/plan → implementation → verification → review →
 Facts only; do not invent steps that did not run.
 
 ### 2. Subagent delegation
-Count used. For each: role, task, status, concise result. If none: say so.
+Count used. For each: role, task, status, concise result. If none: say so. When repository or user instructions forbid AI references, `Not listed: repository attribution policy.` satisfies this section.
 
 ### 3. Technical decisions
 Material decisions + rationale/evidence. Do not fabricate filler.
@@ -49,5 +49,15 @@ Fold prior ship fields into this body without duplicating facts:
 
 - Missing required sections → **Important** findings.
 - Unsupported claims / empty evidence where evidence is asserted → **Important**.
-- Missing Linked Issues / Ship Mode on ship-authored PRs → **Suggestion**.
+- Missing Linked Issues / Ship Mode → **Important**, and validation fails.
+  This is the default strict mode that `ak-ship` and `ak-review-pr` run. With
+  `--loose`, they are only listed in `missingTraceability`: no finding, no
+  failure.
+- On ship-authored PRs (the body has a Ship Mode section): a missing or empty
+  `## Change outline` or `## Merge risk` (from `ak-ship` Step 5b), or a Merge
+  risk section without a `Rating: low|medium|high` line, one
+  `clear|watch|risk` verdict for each of Alignment, Impact, Verification,
+  Rollback cost and Error detection, or that prints a numeric score →
+  **Suggestion**. A section that starts with `Not assessed: <reason>` is
+  accepted. These never fail validation.
 - Do not pad sections; prefer honest `None` / `Not run` / `Unavailable`.

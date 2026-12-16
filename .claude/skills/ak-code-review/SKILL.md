@@ -4,10 +4,11 @@ description: "Review code for bugs, regressions, maintainability, reliability an
 when_to_use: "Invoke for pending changes, a PR number, a commit hash or a codebase scan."
 category: workflow
 keywords: [review, quality, verification, reliability]
-argument-hint: "[#PR | COMMIT | --pending | codebase [parallel]] [--ultra] [--advice] [--yagni]"
+argument-hint: "[#PR | COMMIT | --pending | codebase] [parallel] [--ultra] [--advice] [--yagni]"
+compatibility: "Node.js 20+ on macOS, Linux, and Windows (diff shard planner)"
 metadata:
   author: agentkit
-  version: "2.0.4"
+  version: "2.1.0"
   workflow:
     follows: [ak-test]
     precedes: [ak-ship]
@@ -28,6 +29,7 @@ Auto-detect from arguments. If ambiguous or no arguments, prompt via `ask_user c
 | `#123` or PR URL | **PR** | Full PR diff fetched via `gh pr diff` |
 | `abc1234` (7+ hex chars) | **Commit** | Single commit diff via `git show` |
 | `--pending` | **Pending** | Staged + unstaged changes via `git diff` |
+| `#123 parallel`, `abc1234 parallel`, `--pending parallel` | **Diff+** | Sharded parallel diff review with seam pass |
 | *(no args, recent changes)* | **Default** | Recent changes in context |
 | `codebase` | **Codebase** | Full codebase scan |
 | `codebase parallel` | **Codebase+** | Parallel multi-reviewer audit |
@@ -46,10 +48,12 @@ parallel codebase audit.
   changed files (not the conversation) catches what self-review misses. Skip style nits.
 - Receive feedback: `references/code-review-reception.md`; verify a finding before accepting it.
 - Authorized fixes: repair confirmed findings in scope, then review the changed revision.
-- Codebase scan: `references/codebase-scan-workflow.md`; parallel uses
+- Codebase scan: `references/codebase-scan-workflow.md`; `codebase parallel` uses
   `references/parallel-review-workflow.md` when explicitly selected and supported.
+- Large-diff parallel review (`#PR | COMMIT | --pending` + `parallel`):
+  `references/diff-parallel-review-workflow.md` when explicitly selected and supported.
 - `--ultra` / `--advice`: `references/advanced-modes.md`; preserve their explicit checkpoints
-  and the ultra/codebase-parallel conflict.
+  and the `--ultra` conflict with both `codebase parallel` and diff `parallel`.
 
 Use `references/checklist-workflow.md` for risky pre-landing work and
 `references/task-management-reviews.md` only when coordination warrants tracking. A typo

@@ -8,7 +8,9 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 
-const { resolveWorktreeRoot, isRootedWorktreeRootValue } = require('./resolve-worktree-root.cjs');
+const { execFileSync } = require('child_process');
+
+const { resolveWorktreeRoot, isRootedWorktreeRootValue, agentkitHomeFromEnv } = require('./resolve-worktree-root.cjs');
 
 let passed = 0;
 let failed = 0;
@@ -227,7 +229,7 @@ test('a value rooted at .agentkit is rejected even though it is nested inside th
 });
 
 test('agentkitHome need not be nested under a .agentkit directory (AGENTKIT_HOME override contract)', () => {
-  // worktree.cjs's getAgentKitHome() passes `$AGENTKIT_HOME` verbatim when
+  // agentkitHomeFromEnv() passes an absolute `$AGENTKIT_HOME` verbatim when
   // set, which is the AgentKit home itself (holding config.yaml directly),
   // not `<home>/.agentkit`. This module must read agentkitHome/config.yaml,
   // not agentkitHome/.agentkit/config.yaml.
@@ -246,6 +248,68 @@ test('deep .. traversal at user scope is also bounded, not just project scope', 
   const result = resolveWorktreeRoot({ gitRoot, agentkitHome: path.join(homeDir, '.agentkit') });
   assert(result.root === null, `expected the escape to be rejected, got ${result.root}`);
   assert(result.warnings.length === 1, 'expected exactly one warning');
+});
+
+function withAgentkitHome(value, fn) {
+  const saved = process.env.AGENTKIT_HOME;
+  if (value === undefined) delete process.env.AGENTKIT_HOME;
+  else process.env.AGENTKIT_HOME = value;
+  try {
+    return fn();
+  } finally {
+    if (saved === undefined) delete process.env.AGENTKIT_HOME;
+    else process.env.AGENTKIT_HOME = saved;
+  }
+}
+
+const RELATIVE_HOME_PATTERN = /AGENTKIT_HOME is not an absolute path.*unset it to use ~\/\.agentkit/;
+
+test('agentkitHomeFromEnv refuses a relative AGENTKIT_HOME with a warning', () => {
+  const result = withAgentkitHome('relative-home', () => agentkitHomeFromEnv());
+  assert(result.agentkitHome === null, `expected null, got ${result.agentkitHome}`);
+  assert(RELATIVE_HOME_PATTERN.test(result.warning), `unexpected warning: ${result.warning}`);
+});
+
+test('agentkitHomeFromEnv keeps an absolute AGENTKIT_HOME verbatim', () => {
+  const absolute = mkTempDir('ak-wt-abs-akhome-');
+  const result = withAgentkitHome(absolute, () => agentkitHomeFromEnv());
+  assert(result.agentkitHome === absolute && result.warning === null, `unexpected: ${JSON.stringify(result)}`);
+});
+
+for (const [label, value] of [['unset', undefined], ['empty', '']]) {
+  test(`agentkitHomeFromEnv falls back to ~/.agentkit when AGENTKIT_HOME is ${label}`, () => {
+    const result = withAgentkitHome(value, () => agentkitHomeFromEnv());
+    const homeDir = process.env.HOME || process.env.USERPROFILE || os.homedir();
+    assert(result.agentkitHome === path.join(homeDir, '.agentkit'), `unexpected home: ${result.agentkitHome}`);
+    assert(result.warning === null, 'expected no warning');
+  });
+}
+
+test('a null agentkitHome skips the user config but still reads the project config', () => {
+  const gitRoot = mkTempDir('ak-wt-git-');
+  assert(resolveWorktreeRoot({ gitRoot, agentkitHome: null }).root === null, 'expected no root without any config');
+  writeWorktreeConfig(gitRoot, '../null-home-worktrees');
+  const result = resolveWorktreeRoot({ gitRoot, agentkitHome: null });
+  assert(result.source === 'project', `expected project source, got ${result.source}`);
+});
+
+test('the CLI ignores a relative AGENTKIT_HOME instead of resolving it against the cwd', () => {
+  const gitRoot = mkTempDir('ak-wt-git-');
+  const cwd = mkTempDir('ak-wt-cwd-');
+  fs.mkdirSync(path.join(cwd, 'relative-home'));
+  fs.writeFileSync(path.join(cwd, 'relative-home', 'config.yaml'), 'worktree:\n  root: /cwd-supplied-worktrees\n');
+  const env = { ...process.env, AGENTKIT_HOME: 'relative-home' };
+  const output = execFileSync(process.execPath, [path.join(__dirname, 'resolve-worktree-root.cjs'), '--git-root', gitRoot], {
+    cwd,
+    env,
+    encoding: 'utf8'
+  });
+  const result = JSON.parse(output);
+  assert(result.root === null, `expected the cwd config to be ignored, got ${result.root}`);
+  assert(
+    result.warnings.length === 1 && RELATIVE_HOME_PATTERN.test(result.warnings[0]),
+    `unexpected warnings: ${JSON.stringify(result.warnings)}`
+  );
 });
 
 console.log(`\n${'='.repeat(50)}`);

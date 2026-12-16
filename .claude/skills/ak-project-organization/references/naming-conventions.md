@@ -113,13 +113,17 @@ Pattern: `{name}-v{N}.{ext}`
 
 ## Report File Naming
 
-Pattern: `{agent-type}-{YYMMDD-HHmm}-{slug}.md`
+Pattern: `{YYMMDD-HHmm}-{type}-{slug}.md`, where `{type}` is the agent role or action
+(`researcher`, `security`, `retro`, `pm`, ...). Time-stamped outputs always lead with the date so
+they sort chronologically; other time-stamped outputs use `{YYMMDD-HHmm}-{slug}`. A template with
+its own date token (`{date}`, `{date}-{time}`) keeps that token but still puts it first. The
+`Report:` line in the hook-injected `## Naming` section already follows this rule.
 
 Examples:
-- `scout-260304-1530-auth-module-analysis.md`
-- `researcher-260304-1545-oauth2-comparison.md`
-- `brainstorm-260304-1600-caching-strategy.md`
-- `code-reviewer-260304-1700-api-endpoints.md`
+- `260304-1530-scout-auth-module-analysis.md`
+- `260304-1545-researcher-oauth2-comparison.md`
+- `260304-1600-brainstorm-caching-strategy.md`
+- `260304-1700-code-reviewer-api-endpoints.md`
 
 ## Plan Folder Naming
 

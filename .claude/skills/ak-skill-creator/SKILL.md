@@ -8,7 +8,7 @@ license: Proprietary; includes Apache-2.0 and MIT material, see LICENSE.txt, LIC
 argument-hint: "<create|update|audit|optimize> [skill-name|path|kit|--all] [--kit <kit>|--project|--user|--personal [<kit>]] [--long-horizon] [--apply] [--from-audit <report>] [--advice]"
 metadata:
   author: agentkit
-  version: "5.10.2"
+  version: "5.10.4"
 ---
 
 # Skill Creator
@@ -52,7 +52,7 @@ Personal kit, evolution and SkillX lanes are opt-in: run the read-only detect st
 `references/personal-kit-and-skillx.md` once per turn and offer those lanes only when it
 finds the signal. Without a signal keep the default flow and never prompt; an explicit
 `--personal` then falls back to the project target with one line naming `ak update --ssot`.
-With evolution detected, `optimize --apply` goes through `ak skills improve --session <id|latest> --candidate`
+With evolution detected, `optimize --apply` goes through `ak skills improve <skill> --runtime <runtime> --session <id> --candidate <dir>`
 and `evolution evaluate/apply <candidateId>`, reporting the rollback command. Publishing is only ever
 proposed and needs the user's separate agreement.
 Use the installed catalog to resolve adjacent work and capabilities; do not assume

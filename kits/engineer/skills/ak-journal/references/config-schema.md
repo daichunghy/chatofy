@@ -13,8 +13,12 @@ node scripts/resolve-config.cjs --json
 |---|--------|-------|-----------|
 | 1 | `<project>/.agentkit/journal.yaml` | project, journal-specific | all `journal.*` keys, at the file's top level (no `journal:` wrapper needed) |
 | 2 | `<project>/.agentkit/config.yaml` | project, general config | the `journal:` block |
-| 3 | `~/.agentkit/config.yaml` | user, general config | the `journal:` block |
+| 3 | `$AGENTKIT_HOME/config.yaml` (default `~/.agentkit/config.yaml`) | user, general config | the `journal:` block |
 | 4 | built-in defaults | — | — |
+
+Like the `ak` CLI, a non-absolute `AGENTKIT_HOME` is refused: source 3 is
+skipped, with a warning on stderr, rather than read from a path the working
+directory controls.
 
 Per-channel fields (e.g. a channel's own `language`) live inside each entry
 of the `channels` array and are resolved by the calling script
@@ -73,7 +77,7 @@ groups:
   build_in_public: [x_main, threads_main]
 ```
 
-## Example: user `~/.agentkit/config.yaml`
+## Example: user `$AGENTKIT_HOME/config.yaml`
 
 ```yaml
 journal:

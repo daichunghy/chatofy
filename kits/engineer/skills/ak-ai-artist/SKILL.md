@@ -17,6 +17,7 @@ Python scripts in this skill run as `python <script>`; on macOS/Linux without `p
 
 Generate images using 129 curated prompts from awesome-nano-banana-pro-prompts collection.
 Routes final rendering through `ai-multimodal`, so the same prompt workflow can use direct Google or OpenRouter-backed Google models.
+Rendering needs `GEMINI_API_KEY` or `OPENROUTER_API_KEY`, set as the `ak-ai-multimodal` skill's `.env.example` describes. Check whether it is set without printing it, and prefer the `ak secrets` vault (see the `ak-vault` skill).
 
 Reuse the supplied brief and established brand. Ask a focused question only when an unresolved choice materially changes the image; otherwise generate with stated assumptions. `--skip` explicitly bypasses optional clarification.
 

@@ -8,7 +8,7 @@ license: Proprietary
 argument-hint: "[platform] [task]"
 metadata:
   author: agentkit
-  version: "2.1.0"
+  version: "2.1.1"
 ---
 
 # DevOps Skill

@@ -491,6 +491,11 @@
           "default": true,
           "description": "UserPromptSubmit hook - injects dev rules context"
         },
+        "host-pressure-reminder": {
+          "type": "boolean",
+          "default": true,
+          "description": "UserPromptSubmit/PostToolUse hook - reminds agents to pace heavy commands under disk, CPU, memory, or free-space pressure"
+        },
         "usage-context-awareness": {
           "type": "boolean",
           "default": true,
@@ -504,7 +509,7 @@
         "rules-section": {
           "type": "boolean",
           "default": true,
-          "description": "Rules section (development rules path, markdown locations, KISS/DRY reminders) in dev-rules-reminder"
+          "description": "Rules section (development rules path, skills venv) in dev-rules-reminder"
         },
         "scout-block": {
           "type": "boolean",

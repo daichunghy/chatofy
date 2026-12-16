@@ -22,6 +22,11 @@ import sys
 from collections import Counter, defaultdict
 from pathlib import Path
 
+# `python3 -I` drops the script folder from sys.path; keep sibling imports working.
+_SCRIPT_DIR = str(Path(__file__).resolve().parent)
+if _SCRIPT_DIR not in sys.path:
+    sys.path.insert(0, _SCRIPT_DIR)
+
 import core
 
 # ---------- vector encoding ----------

@@ -116,12 +116,16 @@ function writeWorktreeRootConfig(dir, root) {
   fs.writeFileSync(path.join(dir, '.agentkit', 'config.yaml'), `worktree:\n  root: ${root}\n`);
 }
 
-function runInRepo(repoDir, homeDir, args) {
+// An inherited AGENTKIT_HOME (preflight sets one) must not decide which user
+// config the script reads, so it is cleared unless a test passes its own.
+function runInRepo(repoDir, homeDir, args, extraEnv = {}) {
+  const env = { ...process.env, HOME: homeDir, USERPROFILE: homeDir };
+  delete env.AGENTKIT_HOME;
   try {
     const output = execSync(`node "${SCRIPT_PATH}" ${args}`, {
       encoding: 'utf-8',
       cwd: repoDir,
-      env: { ...process.env, HOME: homeDir, USERPROFILE: homeDir },
+      env: { ...env, ...extraEnv },
       stdio: ['pipe', 'pipe', 'pipe']
     });
     return { success: true, output: output.trim() };
@@ -441,6 +445,120 @@ test('remove error includes available worktrees', () => {
   assert(Array.isArray(json.error.availableWorktrees), 'Should list available worktrees');
 });
 
+// A throwaway repo with one linked worktree; `dirty` adds a tracked edit and an untracked file.
+function mkRepoWithWorktree(dirty) {
+  const repo = mkTempGitRepo();
+  const git = (cmd, cwd = repo) => execSync(`git ${cmd}`, { cwd, stdio: ['pipe', 'pipe', 'pipe'] });
+  git('config user.email test@example.invalid');
+  git('config user.name worktree-test');
+  git('config commit.gpgsign false');
+  fs.writeFileSync(path.join(repo, 'tracked.txt'), 'base\n');
+  git('add tracked.txt');
+  git('commit -q -m init');
+  const wtParent = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'ak-wt-test-linked-')));
+  const wt = path.join(wtParent, 'linked');
+  git(`worktree add -q -b feat/linked "${wt}"`);
+  if (dirty) {
+    fs.writeFileSync(path.join(wt, 'tracked.txt'), 'edited\n');
+    fs.writeFileSync(path.join(wt, 'notes.txt'), 'untracked\n');
+  }
+  const cleanup = () => {
+    for (const dir of [repo, wtParent]) {
+      try { fs.rmSync(dir, { recursive: true, force: true }); } catch { /* best effort */ }
+    }
+  };
+  return { repo, wt, cleanup };
+}
+
+function branchExists(repo, branch) {
+  try {
+    execSync(`git rev-parse --verify --quiet refs/heads/${branch}`, { cwd: repo, stdio: ['pipe', 'pipe', 'pipe'] });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+test('remove deletes a clean worktree and its merged branch', () => {
+  const { repo, wt, cleanup } = mkRepoWithWorktree(false);
+  try {
+    const result = run(`remove "${wt}" --json`, { cwd: repo });
+    assert(result.success, `clean remove should succeed: ${result.output}`);
+    assert(!fs.existsSync(wt), 'worktree directory should be gone');
+    assert(!branchExists(repo, 'feat/linked'), 'merged branch should be deleted');
+  } finally {
+    cleanup();
+  }
+});
+
+test('remove refuses a dirty worktree without --force and keeps its files', () => {
+  const { repo, wt, cleanup } = mkRepoWithWorktree(true);
+  try {
+    const result = run(`remove "${wt}" --json`, { cwd: repo });
+    assert(!result.success, 'dirty remove should fail without --force');
+    const json = assertJSON(result.output);
+    assert(json.error.code === 'WORKTREE_DIRTY', `unexpected code: ${json.error.code}`);
+    const paths = json.error.uncommittedChanges.map(c => c.path).sort();
+    assert(JSON.stringify(paths) === JSON.stringify(['notes.txt', 'tracked.txt']), `unexpected changes: ${paths}`);
+    assert(json.error.suggestion.includes('--force'), 'suggestion should name the --force command');
+    assert(fs.readFileSync(path.join(wt, 'tracked.txt'), 'utf-8') === 'edited\n', 'tracked edit must survive');
+    assert(fs.existsSync(path.join(wt, 'notes.txt')), 'untracked file must survive');
+    assert(branchExists(repo, 'feat/linked'), 'branch must be kept');
+  } finally {
+    cleanup();
+  }
+});
+
+test('remove reports and preserves ignored files unless forced', () => {
+  const { repo, wt, cleanup } = mkRepoWithWorktree(false);
+  try {
+    fs.appendFileSync(path.join(repo, '.git', 'info', 'exclude'), '\nnotes.local\n');
+    const note = path.join(wt, 'notes.local');
+    fs.writeFileSync(note, 'local fixture\n');
+    const preview = run(`remove "${wt}" --dry-run --json`, { cwd: repo });
+    const changes = assertJSON(preview.output).wouldRemove.uncommittedChanges;
+    assert(changes.some(c => c.path === 'notes.local' && c.status === '!!'), 'preview lists ignored files');
+    const removal = run(`remove "${wt}" --json`, { cwd: repo });
+    assert(!removal.success && assertJSON(removal.output).error.code === 'WORKTREE_DIRTY', 'ignored files block removal');
+    assert(fs.readFileSync(note, 'utf-8') === 'local fixture\n', 'ignored content must survive');
+    const forced = run(`remove "${wt}" --force --json`, { cwd: repo });
+    assert(forced.success && !fs.existsSync(wt), 'force permits removal');
+  } finally {
+    cleanup();
+  }
+});
+
+test('remove --force discards a dirty worktree', () => {
+  const { repo, wt, cleanup } = mkRepoWithWorktree(true);
+  try {
+    const result = run(`remove "${wt}" --force --json`, { cwd: repo });
+    assert(result.success, `forced remove should succeed: ${result.output}`);
+    assert(!fs.existsSync(wt), 'worktree directory should be gone');
+  } finally {
+    cleanup();
+  }
+});
+
+test('remove --dry-run lists the changes a removal would lose', () => {
+  const { repo, wt, cleanup } = mkRepoWithWorktree(true);
+  try {
+    const result = run(`remove "${wt}" --dry-run --json`, { cwd: repo });
+    assert(result.success, `dry-run should succeed: ${result.output}`);
+    const { wouldRemove } = assertJSON(result.output);
+    assert(wouldRemove.dirty === true, 'dry-run should report dirty: true');
+    assert(wouldRemove.force === false, 'dry-run should report force: false');
+    const byPath = Object.fromEntries(wouldRemove.uncommittedChanges.map(c => [c.path, c.status]));
+    assert(byPath['tracked.txt'] === ' M', `tracked edit status: ${byPath['tracked.txt']}`);
+    assert(byPath['notes.txt'] === '??', `untracked status: ${byPath['notes.txt']}`);
+    assert(fs.existsSync(path.join(wt, 'notes.txt')), 'dry-run must not touch the worktree');
+
+    const text = run(`remove "${wt}" --dry-run`, { cwd: repo });
+    assert(text.output.includes('notes.txt') && text.output.includes('tracked.txt'), 'text dry-run should list the files');
+  } finally {
+    cleanup();
+  }
+});
+
 // ============================================
 // PRUNE COMMAND TESTS
 // ============================================
@@ -613,6 +731,35 @@ test('AGENTKIT_HOME overrides where user worktree.root config is read from', () 
     json.worktreeRoot === path.join(os.tmpdir(), 'ak-wt-real-akhome-root'),
     `expected AGENTKIT_HOME config to win, got ${json.worktreeRoot}`
   );
+});
+
+test('a relative AGENTKIT_HOME skips the user config with a warning instead of resolving against the cwd', () => {
+  const repo = mkTempGitRepo();
+  const home = mkTempHome();
+  const projectSupplied = path.join(os.tmpdir(), 'ak-wt-project-supplied-user-root');
+  fs.mkdirSync(path.join(repo, 'relative-home'));
+  fs.writeFileSync(path.join(repo, 'relative-home', 'config.yaml'), `worktree:\n  root: ${projectSupplied}\n`);
+  const result = runInRepo(repo, home, 'info --json', { AGENTKIT_HOME: 'relative-home' });
+  assert(result.success, `info should succeed: ${result.stderr}`);
+  const json = assertJSON(result.output);
+  assert(json.worktreeRootSource !== 'agentkit user config', `relative home config must be ignored, got ${json.worktreeRoot}`);
+  assert(json.worktreeRoot !== projectSupplied, `unexpected root: ${json.worktreeRoot}`);
+  assert(
+    Array.isArray(json.warnings) && json.warnings.some(w => /AGENTKIT_HOME is not an absolute path.*unset it to use ~\/\.agentkit/.test(w)),
+    `expected a relative AGENTKIT_HOME warning, got ${JSON.stringify(json.warnings)}`
+  );
+});
+
+test('an empty AGENTKIT_HOME falls back to ~/.agentkit', () => {
+  const repo = mkTempGitRepo();
+  const home = mkTempHome();
+  const userRoot = path.join(os.tmpdir(), 'ak-wt-empty-akhome-root');
+  writeWorktreeRootConfig(home, userRoot);
+  const result = runInRepo(repo, home, 'info --json', { AGENTKIT_HOME: '' });
+  const json = assertJSON(result.output);
+  assert(json.worktreeRootSource === 'agentkit user config', `unexpected source: ${json.worktreeRootSource}`);
+  assert(json.worktreeRoot === userRoot, `unexpected root: ${json.worktreeRoot}`);
+  assert(json.warnings === undefined, `expected no warnings, got ${JSON.stringify(json.warnings)}`);
 });
 
 test('project worktree.root config overrides user worktree.root config', () => {

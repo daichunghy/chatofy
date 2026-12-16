@@ -10,7 +10,10 @@
  * Cascade (highest → lowest priority):
  *   1. process.env                  (already-set values always win)
  *   2. <cwd>/.agentkit/.env         (project-scoped, preferred)
- *   3. ~/.agentkit/.env             (user-scoped, preferred)
+ *   3. $AGENTKIT_HOME/.env          (user-scoped, preferred; defaults to
+ *                                    ~/.agentkit/.env when AGENTKIT_HOME
+ *                                    is unset or empty; skipped when it is
+ *                                    not an absolute path)
  *   4. <cwd>/.claude/.env           (legacy project-scoped)
  *   5. ~/.claude/.env               (legacy user-scoped)
  *
@@ -90,6 +93,33 @@ function getHomeDir() {
   return process.env.HOME || process.env.USERPROFILE || os.homedir();
 }
 
+let warnedRelativeHome = false;
+
+/**
+ * The AgentKit user home: $AGENTKIT_HOME when set, otherwise
+ * <os-home>/.agentkit. Like the `ak` CLI, a non-absolute AGENTKIT_HOME is
+ * refused (returns null, with one stderr warning per process): it would
+ * resolve against the working directory and let an untrusted project supply
+ * user-scope values.
+ * @returns {string | null}
+ */
+function getAgentkitHome() {
+  const configured = process.env.AGENTKIT_HOME;
+  if (!configured) return path.join(getHomeDir(), '.agentkit');
+  if (!path.isAbsolute(configured)) {
+    if (!warnedRelativeHome) {
+      warnedRelativeHome = true;
+      console.error(
+        '[ak-journal] AGENTKIT_HOME is not an absolute path, so the user-scoped ' +
+          '$AGENTKIT_HOME/.env and config.yaml are skipped. Set AGENTKIT_HOME to an ' +
+          'absolute path, or unset it to use ~/.agentkit.'
+      );
+    }
+    return null;
+  }
+  return configured;
+}
+
 /**
  * Load the merged env cascade for a given project directory. Does NOT
  * mutate process.env — callers read from the returned object, falling back
@@ -103,12 +133,13 @@ function getHomeDir() {
 function loadEnv(cwd) {
   const projectRoot = cwd || process.cwd();
   const homeDir = getHomeDir();
+  const agentkitHome = getAgentkitHome();
 
   // Lowest priority first; later entries override earlier ones.
   const layers = [
     readEnvFile(path.join(homeDir, '.claude', '.env')), // 5. legacy user
     readEnvFile(path.join(projectRoot, '.claude', '.env')), // 4. legacy project
-    readEnvFile(path.join(homeDir, '.agentkit', '.env')), // 3. user
+    agentkitHome ? readEnvFile(path.join(agentkitHome, '.env')) : {}, // 3. user
     readEnvFile(path.join(projectRoot, '.agentkit', '.env')), // 2. project
   ];
 
@@ -143,6 +174,7 @@ function resolveAllEnv(cwd) {
 }
 
 module.exports = {
+  getAgentkitHome,
   loadEnv,
   parseEnvContent,
   resolveEnv,

@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="suite1">
+    <testcase classname="suite1" name="test_case_1_00"/>
+    <testcase classname="suite1" name="test_case_1_01"/>
+    <testcase classname="suite1" name="test_case_1_02"/>
+    <testcase classname="suite1" name="test_case_1_03"/>
+    <testcase classname="suite1" name="test_case_1_04"/>
+    <testcase classname="suite1" name="test_case_1_05"/>
+    <testcase classname="suite1" name="test_case_1_06"/>
+    <testcase classname="suite1" name="test_case_1_07"/>
+    <testcase classname="suite1" name="test_case_1_08"><failure message="assert">boom</failure></testcase>
+    <testcase classname="suite1" name="test_case_1_09"/>
+    <testcase classname="suite1" name="test_case_1_10"/>
+    <testcase classname="suite1" name="test_case_1_11"/>
+    <testcase classname="suite1" name="test_case_1_12"/>
+    <testcase classname="suite1" name="test_case_1_13"/>
+    <testcase classname="suite1" name="test_case_1_14"><failure message="assert">boom</failure></testcase>
+    <testcase classname="suite1" name="test_case_1_15"/>
+    <testcase classname="suite1" name="test_case_1_16"/>
+    <testcase classname="suite1" name="test_case_1_17"/>
+    <testcase classname="suite1" name="test_case_1_18"><skipped/></testcase>
+    <testcase classname="suite1" name="test_case_1_19"/>
+    <testcase classname="suite1" name="test_case_1_20"/>
+    <testcase classname="suite1" name="test_case_1_21"/>
+    <testcase classname="suite1" name="test_case_1_22"/>
+    <testcase classname="suite1" name="test_case_1_23"/>
+    <testcase classname="suite1" name="test_case_1_24"/>
+    <testcase classname="suite1" name="test_case_1_25"/>
+    <testcase classname="suite1" name="test_case_1_26"/>
+    <testcase classname="suite1" name="test_case_1_27"/>
+    <testcase classname="suite1" name="test_case_1_28"/>
+    <testcase classname="suite1" name="test_case_1_29"><skipped/></testcase>
+</testsuite>

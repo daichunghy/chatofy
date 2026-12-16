@@ -9,6 +9,13 @@ import json
 import os
 import sys
 
+from pathlib import Path
+
+# `python3 -I` drops the script folder from sys.path; keep sibling imports working.
+_SCRIPT_DIR = str(Path(__file__).resolve().parent)
+if _SCRIPT_DIR not in sys.path:
+    sys.path.insert(0, _SCRIPT_DIR)
+
 from context_budget import add_budget_arguments, budget_from_args, calculate_budget
 from context_health import analyze_context, estimate_tokens, load_messages
 

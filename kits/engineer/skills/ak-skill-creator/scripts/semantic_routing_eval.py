@@ -4,6 +4,11 @@ import argparse
 import json
 import sys
 from pathlib import Path
+# `python3 -I` drops the script folder from sys.path; keep sibling imports working.
+_SCRIPT_DIR = str(Path(__file__).resolve().parent)
+if _SCRIPT_DIR not in sys.path:
+    sys.path.insert(0, _SCRIPT_DIR)
+
 from semantic_routing_contract import (PROTOCOL, catalog_from_snapshot, decode, encoded, fingerprint, load,
     validate_catalog)
 from semantic_routing_identity import compare_restructure, remap_cases

@@ -17,10 +17,13 @@ wording of the request.
 Complete the existing assessment first. Do not add a CLI/config lookup to the
 default workflow. Only for a user-requested semantic experiment or trusted
 user opt-in already present in context, inspect `ak eval decision --help` and
-use consumer `fix-complexity` with `state: {summary, changed_files,
-root_cause_confirmed, architecture_decision, security_sensitive}` and
-`legacy: {complexity: simple|moderate|complex}`. Summarize non-sensitive facts;
-do not send source files, logs, transcripts, or credentials.
+use consumer `fix-complexity` with `state: {summary: string, changed_files:
+integer, root_cause_confirmed: boolean, architecture_decision: boolean,
+security_sensitive: boolean}` and `legacy: {complexity:
+simple|moderate|complex}`. `changed_files` is a count, never a list of
+paths. Summarize non-sensitive facts; do not send source files, logs,
+transcripts, or credentials. Run with `--validate-only` first; a refusal names
+the failing field and its expected type.
 
 This is shadow-only: follow the existing complexity workflow, preserve explicit
 `--parallel`, and retain its result on disagreement, timeout, or unavailable

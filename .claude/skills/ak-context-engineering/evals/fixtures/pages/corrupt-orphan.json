@@ -1,0 +1,11 @@
+{
+ "cursor": "orphan",
+ "items": [
+  {
+   "id": "inv-x",
+   "status": "paid",
+   "amount_cents": 999999
+  }
+ ],
+ "next": null
+}

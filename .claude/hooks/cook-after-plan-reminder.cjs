@@ -9,6 +9,8 @@
  *   0 - Success (non-blocking)
  */
 
+// Under Grok Build, skip this Claude-compat copy when the Grok-native copy runs.
+try { require('./lib/grok-compat-duplicate-guard.cjs').exitIfGrokClaudeCompatDuplicate(__filename); } catch (_) { /* guard unavailable: run the hook */ }
 // Crash wrapper
 try {
   const fs = require('fs');
@@ -52,14 +54,14 @@ try {
       }
     }
 
-    // Relevance gate for the Codex/plugin `Stop` registration, which uses a
-    // wildcard matcher (hooks.json) and therefore fires on every main-loop turn,
-    // not only after planning. With no active plan bound there is nothing to
-    // remind about, so exit silently (empty stdout is valid on both runtimes)
-    // rather than surfacing the reminder every turn. The native Claude
-    // `SubagentStop:Plan` registration is already scoped by its matcher and is
-    // intentionally left ungated here so it still fires (with the fallback line)
-    // even when the plan path cannot be resolved.
+    // Relevance gate for a `Stop` registration. The shipped registrations are
+    // all `SubagentStop` scoped to the planning agent (native Claude `Plan`;
+    // hooks.json `Plan|planner` for the plugin, Codex and the bridges), which
+    // fire once per finished plan and stay ungated so they still print the
+    // fallback line when the plan path cannot be resolved. A `Stop` event can
+    // still reach this hook from an install written before that move, and it
+    // fires on every turn: with no active plan bound there is nothing to remind
+    // about, so exit silently (empty stdout is valid on every runtime).
     if (payload.hook_event_name === 'Stop' && !planPath) {
       process.exit(0);
     }
@@ -109,6 +111,8 @@ try {
     const p = require('path');
     const logDir = p.join(__dirname, '.logs');
     if (!fs.existsSync(logDir)) fs.mkdirSync(logDir, { recursive: true });
+    // Keep the log out of a committed runtime tree; '*' also ignores itself.
+    try { fs.writeFileSync(p.join(logDir, '.gitignore'), '*\n', { flag: 'wx' }); } catch (_) {}
     fs.appendFileSync(p.join(logDir, 'hook-log.jsonl'),
       JSON.stringify({ ts: new Date().toISOString(), hook: p.basename(__filename, '.cjs'), status: 'crash', error: e.message }) + '\n');
   } catch (_) {}

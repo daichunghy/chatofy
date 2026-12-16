@@ -81,7 +81,7 @@ Delegate to `docs-manager` subagent for actual updates.
 Load: `references/reporting-patterns.md`
 
 Generate reports: session summaries, plan completion, multi-plan overviews.
-- Use naming: `{reports-path}/pm-{date}-{time}-{slug}.md`
+- Use naming: `{reports-path}/{date}-{time}-pm-{slug}.md`
 - Lead with the outcome and keep the report short by being selective, in complete sentences; use a table where it reads better than prose
 - List unresolved questions at end
 

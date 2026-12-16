@@ -6,8 +6,9 @@ candidates, anonymized verifier, usable-candidate gate, fail-closed runtime
 rule, reject-all), with:
 
 - **Candidate task:** each candidate produces a complete bounded contract —
-  outcome, constraints, non-goals, acceptance criteria, plus Trade-offs and
-  Better approaches when applicable — and its recommended direction.
+  outcome, constraints, non-goals, acceptance criteria, plus Trade-offs,
+  Better approaches and Unverified when applicable — and its recommended
+  direction.
 - **Rubric:** faithfulness to the request, evidence grounding, sharpness of the
   acceptance criteria, honesty about unknowns, and correct application of
   conditional fields (including Trade-offs assumption/failure analysis and the

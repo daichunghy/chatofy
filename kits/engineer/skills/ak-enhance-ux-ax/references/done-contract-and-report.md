@@ -1,8 +1,8 @@
 # Report and DONE contract
 
 Write the report to the project's configured reports directory (default
-`plans/reports/`) as `enhance-ux-ax-<YYMMDD-HHmm>-<slug>.md`, with evidence in a
-sibling folder `enhance-ux-ax-<YYMMDD-HHmm>-<slug>/round-<n>/`. Name screenshots
+`plans/reports/`) as `<YYMMDD-HHmm>-enhance-ux-ax-<slug>.md`, with evidence in a
+sibling folder `<YYMMDD-HHmm>-enhance-ux-ax-<slug>/round-<n>/`. Name screenshots
 `<viewport>-<page>-<state>.png`, for example `mobile-home-loaded.png`.
 
 ## Report template

@@ -1,0 +1,66 @@
+{
+ "cursor": "c3ef47b",
+ "items": [
+  {
+   "id": "inv-5-0",
+   "status": "paid",
+   "amount_cents": 48674
+  },
+  {
+   "id": "inv-5-1",
+   "status": "paid",
+   "amount_cents": 16271
+  },
+  {
+   "id": "inv-5-2",
+   "status": "paid",
+   "amount_cents": 21113
+  },
+  {
+   "id": "inv-5-3",
+   "status": "void",
+   "amount_cents": 32431
+  },
+  {
+   "id": "inv-5-4",
+   "status": "paid",
+   "amount_cents": 4565
+  },
+  {
+   "id": "inv-5-5",
+   "status": "void",
+   "amount_cents": 21604
+  },
+  {
+   "id": "inv-5-6",
+   "status": "paid",
+   "amount_cents": 36964
+  },
+  {
+   "id": "inv-5-7",
+   "status": "paid",
+   "amount_cents": 36276
+  },
+  {
+   "id": "inv-5-8",
+   "status": "open",
+   "amount_cents": 48551
+  },
+  {
+   "id": "inv-5-9",
+   "status": "void",
+   "amount_cents": 18580
+  },
+  {
+   "id": "inv-5-10",
+   "status": "open",
+   "amount_cents": 484
+  },
+  {
+   "id": "inv-5-11",
+   "status": "paid",
+   "amount_cents": 5722
+  }
+ ],
+ "next": null
+}

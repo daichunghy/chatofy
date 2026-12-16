@@ -1,6 +1,6 @@
 # CTI Expert HTML Mirror Contract (`--format html`)
 
-When `--format html` is specified, `ak-cti-expert` emits a self-contained, offline editorial HTML mirror of the investigation report (`CTI-REPORT-<CASE-ID>-<YYYY-MM-DD>.html`).
+When `--format html` is specified, `ak-cti-expert` emits a self-contained, offline editorial HTML mirror of the investigation report (`<YYYY-MM-DD>-CTI-REPORT-<CASE-ID>.html`).
 
 ## Shared Composition Contract
 

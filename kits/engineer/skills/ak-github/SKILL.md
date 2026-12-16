@@ -55,9 +55,8 @@ never report success without command output proving it.
   focused questions, then proceed autonomously with the answers.
 - **Advisory** (`--advice`): run the whole task under `kongming` advisory
   supervision. Load `../ak-brainstorm/references/advisory-supervision.md` for
-  host detection and model routing (Claude subscription → Fable 5; Codex →
-  `gpt-6-astra` + low effort). Spawn `kongming` after planning, before any
-  irreversible action, and when stuck. It never bypasses this skill's safety
+  host detection and model routing. Spawn `kongming` after planning, before
+  any irreversible action, and when stuck. It never bypasses this skill's safety
   gates.
 
 Flags compose (`--interactive --advice` is valid). Strip flags from

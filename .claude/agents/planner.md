@@ -50,7 +50,7 @@ Use the `plan` skills to design technical solutions and write the plan as Markdo
 When a whole-file read fails because the file exceeds the runtime's per-read token limit:
 1. **Chunked Read**: Use `offset` and `limit` params to read in portions
 2. **Grep**: Search specific content with `Grep pattern="[term]" path="[path]"`
-3. **Targeted Search**: Use Glob and Grep for specific patterns
+3. **Targeted Search**: Use Glob and Grep for specific patterns, or `rg`/`find` through the shell where the runtime has no Glob/Grep tools
 4. **Local summarization**: Read only the matching sections, then summarize them in the current runtime
 
 ## Core Mental Models (The "How to Think" Toolkit)

@@ -2,6 +2,7 @@ import io
 import json
 import os
 import re
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -47,6 +48,13 @@ class SessionUsageTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.root = Path(self.tmp.name)
+        # Hermetic runtime state: no running session id, and an empty Claude config home for installed-skill lookups.
+        env = {k: v for k, v in os.environ.items() if k not in ('CLAUDE_CODE_SESSION_ID', 'PI_SESSION_FILE')}
+        env['CLAUDE_CONFIG_DIR'] = str(self.root / 'claude-home')
+        patcher = mock.patch.dict(os.environ, env, clear=True)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        session_usage.installed_skills_at.cache_clear()
         skill = self.root / 'skills' / 'ak-demo-skill'
         skill.mkdir(parents=True)
         (skill / 'SKILL.md').write_text('---\nname: ak:demo-skill\nargument-hint: "<audit|optimize> [path]"\n---\n', encoding='utf-8')
@@ -298,6 +306,129 @@ class SessionUsageTests(unittest.TestCase):
         self.assertEqual(inv['errors_by_tool'], {'Read': 1})
         self.assertEqual((inv['turns'], inv['compactions'], inv['interruptions']), (2, 1, 1))
         self.assertEqual(inv['session'], 'sess-cla')
+
+    def test_real_format_slash_skills_are_listed_and_builtins_dropped(self):
+        # Event shapes captured from a Claude Code 2.1 transcript (values redacted): a native and a plugin slash skill
+        # each followed by its isMeta load message, assistant turns tagged with attributionSkill, and /clear.
+        path = Path(__file__).resolve().parent / 'fixtures' / 'claude-code-slash-skills.jsonl'
+        inv = session_usage.session_inventory('claude-code', path)
+        self.assertEqual([(s['skill'], s['triggers'], s['files']) for s in inv['skills']],
+                         [('ak-debug', {'user': 1}, {'SKILL.md': 1}), ('ak-scout', {'user': 1}, {'SKILL.md': 1})])
+        self.assertEqual(inv['skills'][0]['in_span']['tool_errors'], 1)
+
+    def slash_only(self, name, **assistant_extra):
+        path = self.root / 'claude' / 'p' / f'{name.replace(":", "-")}.jsonl'
+        write_jsonl(path, [
+            user(0, f'<command-message>{name}</command-message>\n<command-name>/{name}</command-name>', cwd=str(self.root / 'proj')),
+            assistant(1, 'm1', [tool_use('t1', 'Read', {'file_path': 'a'})], **assistant_extra),
+        ])
+        return [s['skill'] for s in session_usage.session_inventory('claude-code', path)['skills']]
+
+    def test_slash_without_load_line_is_kept_when_attributed_or_installed(self):
+        self.assertEqual(self.slash_only('ak-debug'), [])
+        self.assertEqual(self.slash_only('ak-debug', attributionSkill='ak-debug'), ['ak-debug'])
+        plugin_skills = self.root / 'claude-home' / 'plugins' / 'cache' / 'm' / 'p' / '1.0.0' / 'skills'
+        for folder in (self.root / 'claude-home' / 'skills' / 'ak-debug', self.root / 'proj' / '.claude' / 'skills' / 'ak-plan',
+                       plugin_skills / 'scout', plugin_skills / 'review'):
+            folder.mkdir(parents=True)
+            (folder / 'SKILL.md').write_text('---\nname: x\n---\n', encoding='utf-8')
+        session_usage.installed_skills_at.cache_clear()
+        self.assertEqual(self.slash_only('ak-debug'), ['ak-debug'])
+        self.assertEqual(self.slash_only('ak-plan'), ['ak-plan'])
+        self.assertEqual(self.slash_only('ak:scout'), ['ak-scout'])
+        # A cached plugin skill never turns a bare built-in name into a skill.
+        self.assertEqual(self.slash_only('review'), [])
+        self.assertEqual(self.slash_only('compact'), [])
+
+    def test_load_line_with_a_differently_spelled_folder_credits_the_slash_skill(self):
+        path = self.root / 'claude' / 'p' / 'alias.jsonl'
+        write_jsonl(path, [
+            user(0, '<command-name>/ak:debug</command-name>'),
+            user(0, [{'type': 'text', 'text': 'Base directory for this skill: /home/u/.claude/plugins/cache/m/ak/1.0.0/skills/debug'}], isMeta=True),
+            assistant(1, 'm1', [tool_use('t1', 'Skill', {'skill': 'other:debug'})]),
+            user(2, [{'type': 'text', 'text': 'Base directory for this skill: /home/u/.claude/plugins/cache/m/other/1.0.0/skills/debug'}], isMeta=True),
+            user(5, 'next request'),
+            user(6, [{'type': 'text', 'text': 'Base directory for this skill: /home/u/.claude/skills/debug'}], isMeta=True),
+        ])
+        skills = session_usage.session_inventory('claude-code', path)['skills']
+        self.assertEqual([(s['skill'], s['triggers'], s['files']) for s in skills],
+                         [('ak-debug', {'user': 1}, {'SKILL.md': 1}), ('debug', {'model': 1}, {'SKILL.md': 2})])
+
+    def test_exact_name_load_does_not_take_a_later_plugin_load(self):
+        path = self.root / 'claude' / 'p' / 'exact.jsonl'
+        write_jsonl(path, [
+            user(0, '<command-name>/ak-debug</command-name>'),
+            user(0, [{'type': 'text', 'text': 'Base directory for this skill: /home/u/.claude/skills/ak-debug'}], isMeta=True),
+            assistant(1, 'm1', [tool_use('t1', 'Skill', {'skill': 'other:debug'})]),
+            user(2, [{'type': 'text', 'text': 'Base directory for this skill: /home/u/.claude/plugins/cache/m/other/1/skills/debug'}], isMeta=True),
+        ])
+        skills = session_usage.session_inventory('claude-code', path)['skills']
+        self.assertEqual([(s['skill'], s['triggers'], s['files']) for s in skills],
+                         [('ak-debug', {'user': 1}, {'SKILL.md': 1}), ('debug', {'model': 1}, {'SKILL.md': 1})])
+
+    def test_latest_prefers_the_running_claude_session_and_refuses_when_absent(self):
+        project = self.root / 'repo'
+        project.mkdir()
+        folder = self.root / 'claude' / re.sub(r'[^A-Za-z0-9]', '-', str(project))
+        running, newer = folder / 'run-1.jsonl', folder / 'other-2.jsonl'
+        write_jsonl(running, [user(0, 'hi')])
+        write_jsonl(newer, [user(0, 'other session')])
+        os.utime(running, (1, 1))
+        roots = {'claude-code': [self.root / 'claude']}
+        self.assertEqual(session_usage.find_session(roots, 'latest', project), ('claude-code', newer))
+        write_jsonl(self.root / 'claude' / 'child-project' / 'run-1.jsonl', [user(0, 'same id, other project')])
+        with mock.patch.dict(os.environ, {'CLAUDE_CODE_SESSION_ID': 'run-1'}):
+            self.assertEqual(session_usage.find_session(roots, 'latest', project), ('claude-code', running))
+        with mock.patch.dict(os.environ, {'CLAUDE_CODE_SESSION_ID': 'elsewhere-9'}):
+            err = io.StringIO()
+            with redirect_stdout(io.StringIO()), redirect_stderr(err):
+                self.assertEqual(session_usage.main(['--session', 'latest', '--root', f'claude-code={self.root / "claude"}']), 1)
+            self.assertIn('running Claude Code session elsewher', err.getvalue())
+            self.assertIn('--root claude-code=', err.getvalue())
+        err = io.StringIO()
+        with redirect_stdout(io.StringIO()), redirect_stderr(err), mock.patch.object(session_usage.Path, 'cwd', return_value=project):
+            self.assertEqual(session_usage.main(['--session', 'latest', '--root', f'claude-code={self.root / "claude"}']), 0)
+        self.assertIn('newest transcript of the project', err.getvalue())
+        # A malformed running id refuses latest instead of silently using the project's newest transcript.
+        with mock.patch.dict(os.environ, {'CLAUDE_CODE_SESSION_ID': '../x'}):
+            with self.assertRaises(LookupError):
+                session_usage.find_session(roots, 'latest', project)
+            self.assertEqual(session_usage.find_session(roots, str(running), project), ('claude-code', running))
+
+    def test_latest_names_the_project_it_resolved_and_warns_outside_it(self):
+        project = self.root / 'repo'
+        (project / 'sub').mkdir(parents=True)
+        subprocess.run(['git', 'init', '-q', str(project)], check=True)
+        folder = self.root / 'claude' / re.sub(r'[^A-Za-z0-9]', '-', str(project))
+        write_jsonl(folder / 'sess-1.jsonl', [user(0, 'hi')])
+        scripts = project.parent / 'elsewhere' / 'skills' / 'ak-skill-creator' / 'scripts'
+        scripts.mkdir(parents=True)
+        write_jsonl(self.root / 'claude' / re.sub(r'[^A-Za-z0-9]', '-', str(self.root)) / 'home-9.jsonl', [user(0, 'x')])
+
+        def run(cwd):
+            err = io.StringIO()
+            with redirect_stdout(io.StringIO()), redirect_stderr(err), \
+                    mock.patch.object(session_usage.Path, 'cwd', return_value=cwd):
+                self.assertEqual(session_usage.main(['--session', 'latest', '--root', f'claude-code={self.root / "claude"}']), 0)
+            return err.getvalue()
+        # A subfolder of the git work tree resolves to its top level: named, no warning.
+        out = run(project / 'sub')
+        self.assertIn('resolved against project', out)
+        self.assertNotIn('warning:', out)
+        # A session started in the subfolder itself is still this project.
+        write_jsonl(self.root / 'claude' / re.sub(r'[^A-Za-z0-9]', '-', str(project / 'sub')) / 'sub-1.jsonl', [user(0, 'x')])
+        self.assertNotIn('warning:', run(project / 'sub'))
+        # Outside git, walking up from a plain subfolder is the documented fallback; from a skill folder it is suspect.
+        plain = self.root / 'plain'
+        (plain / 'sub').mkdir(parents=True)
+        (plain / 'skills' / 'x' / 'scripts').mkdir(parents=True)
+        write_jsonl(self.root / 'claude' / re.sub(r'[^A-Za-z0-9]', '-', str(plain)) / 'plain-1.jsonl', [user(0, 'x')])
+        self.assertNotIn('warning:', run(plain / 'sub'))
+        self.assertIn('warning:', run(plain / 'skills' / 'x' / 'scripts'))
+        # A folder outside the project (such as a skill's scripts folder) falls back to an ancestor: warned.
+        out = run(scripts)
+        self.assertIn('warning: that is not the project at the working directory', out)
+        self.assertIn('run this script by its path from the project directory', out)
 
     def test_codex_session_inventory_counts_mentions_and_skill_reads(self):
         path = self.root / 'codex' / 'rollout-9.jsonl'

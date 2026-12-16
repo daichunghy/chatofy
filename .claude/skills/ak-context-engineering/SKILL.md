@@ -7,7 +7,7 @@ keywords: [context, tokens, limits, memory, optimization, compaction, budget, be
 argument-hint: "[topic or question]"
 metadata:
   author: agentkit
-  version: "1.3.2"
+  version: "1.4.0"
 ---
 
 # Context Engineering
@@ -44,6 +44,13 @@ Never cut required scope or verification to meet an efficiency target.
   Follow the safe pattern in [session protocol](references/session-protocol.md).
 - Batch independent bounded calls, inspect every result, and keep dependent operations
   sequential. Limit the aggregate output too; batching is not free context capacity.
+- When a native code-orchestration tool (Code Mode) is exposed: if direct tools are
+  exposed too, make a single read, or one whose content you must judge, a direct call;
+  if every call must go through the program, keep that read a one-line program. Use
+  one script for loops, joins, aggregation or a dependency chain such as cursor
+  paging: sequential awaits, a seen-set and a page cap, returning only the compact
+  result plus per-item errors. Details:
+  [code orchestration](references/code-orchestration.md).
 - Retry a transient failure within a bounded policy/backoff. For deterministic errors,
   change the cause before retrying. Recheck when relevant state changes.
 - Run focused checks first; broaden when required by repository gates or risk.
@@ -121,7 +128,8 @@ All utilities are offline; `--help` describes inputs. They do not change runtime
 Additional references: [fundamentals](references/context-fundamentals.md),
 [optimization](references/context-optimization.md), [degradation](references/context-degradation.md),
 [memory](references/memory-systems.md), [tools](references/tool-design.md),
-[pipelines](references/project-development.md). Reasoning depth:
+[pipelines](references/project-development.md),
+[code orchestration](references/code-orchestration.md) and its [runtime notes](references/code-mode-runtimes.md). Reasoning depth:
 [Token economy](../ak-fable-thinking/references/token-economy.md).
 
 ## Security

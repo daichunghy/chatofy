@@ -1,48 +1,33 @@
 # Primary Workflow
 
 Use this file for multi-step product, code, documentation, and maintainer
-delivery. Direct answers and low-level read-only utilities may stay direct.
+work. Direct answers and read-only lookups stay direct.
 
-## 1. Brainstorm the outcome
+## Start from the outcome
 
-- Capture the desired outcome, constraints, non-goals, and acceptance criteria
-  before changing the workspace.
-- Reuse an accepted design or plan when it already records those four fields.
-- Keep the gate proportional: state what is clear, inspect available evidence,
-  and ask only about a material decision that cannot be discovered safely.
-- For a bug, frame the expected repaired behavior and safety boundary now. Scout
-  and diagnose the cause before comparing solution options.
+Before changing the workspace, state the outcome, constraints, and done
+criteria, in proportion to the task. Reuse an accepted brief or plan that
+already records them. Read the relevant docs, code, and tests first, and ask
+only about a material decision the repository or live state cannot settle.
 
-## 2. Inspect
+## Two orderings are required
 
-- Read the request, relevant docs, nearby code, and tests before planning.
-- Resolve the actual owner and current evidence instead of assuming from names.
-- Clarify only decisions that cannot be discovered from the repo or live state.
-- For broad or risky work, create or update a plan in `plans/`.
-- For ambiguous workflow sequence, resolve the installed cook skill through the
-  runtime's live skill catalog, then load its `references/workflow-routing.md`.
+- Prove the cause before changing behavior. A fix starts from a confirmed
+  cause, not a guess. A read-only investigation may stop at the diagnosis.
+- Verify before calling work done. Run the narrowest check that exercises the
+  change, broaden it when a shared contract changed, and compare the result
+  with the done criteria. Fix regressions instead of weakening tests.
 
-## 3. Plan and implement
+No other step has a fixed order.
 
-- Change existing files when that matches the design; create new files only for real boundaries.
-- Keep behavior compatible unless the accepted scope says otherwise.
-- Prefer local helpers, conventions, and test utilities over new abstractions.
-- For bugs, prove the cause, then choose a cause-aligned solution before changing
-  behavior. Invoke the full brainstorm skill when multiple viable fixes or an
-  architecture decision remain.
+## Use capabilities when the work calls for them
 
-## 4. Verify
+Brainstorm when the approach is still open, plan when the work is broad or
+risky, review when a change is high-risk, cross-module, or touches a public
+contract, and record a journal or decision when the repository asks for one.
+Use a worktree or isolation capability when the repository requires one. These
+are tools, not phases: skip the ones the task does not need.
 
-- Run focused tests for touched behavior.
-- Broaden to lint, typecheck, build, or integration tests when shared contracts changed.
-- Fix regressions instead of weakening tests.
-
-## 5. Review and finish
-
-- Use a reviewer or review skill for high-risk, cross-module, or public-contract changes.
-- Update docs only when user-facing behavior, workflows, commands, or architecture changed.
-- Explain the result plainly. Use an installed preview capability only when a
-  visual materially improves a complex workflow or architecture explanation;
-  resolve its mode-selection reference through the runtime's live skill catalog.
-- Compare the result with the opening outcome and acceptance criteria before
-  calling delivery complete.
+Resolve each capability against the runtime's live installed-skill catalog
+before invoking it. When an optional capability is unavailable, use native
+read, edit, and test tools instead; never invent a skill command.

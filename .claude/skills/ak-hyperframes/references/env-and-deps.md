@@ -1,16 +1,18 @@
 # Environment and dependencies
 
-<!-- verified against hyperframes @ 0.8.77 on 2026-09-26 -->
+<!-- verified against hyperframes @ 0.10.11 on 2026-12-04 -->
 
-## Node.js 22+
+## Node.js 22.19+
 
-`hyperframes` requires Node.js 22 or newer.
+The package declares `engines.node >=22.19.0`; Node 22.0–22.18 can fail the
+engine check or hit runtime gaps in the bundled tooling.
 
 ```bash
 node --version
-# Node 22+? Good. Otherwise:
-nvm install 22
-nvm use 22
+# 22.19+? Good. Otherwise:
+nvm install 22 && nvm use 22
+# or, if 22 is already installed but old:
+nvm install-latest-npm
 ```
 
 ## FFmpeg and FFprobe
@@ -56,16 +58,23 @@ whichever check failed. Add `--json` for machine-readable output.
 
 Local rendering (Chrome + FFmpeg on this machine) does not require an API
 key. HeyGen credentials are needed only for the separate `hyperframes cloud
-render` command (see
-[references/render-workflow.md](render-workflow.md#optional-remotecloud-render)).
+render` command and for `hyperframes share` (see
+[references/render-workflow.md](render-workflow.md#6-optional-remotecloud-render)).
 The CLI resolves them in this order: `HEYGEN_API_KEY`, then the alias
 `HYPERFRAMES_API_KEY`, then `~/.heygen/credentials` written by
 `hyperframes auth login` (`auth status` / `auth logout` manage it).
 
 ```bash
-export HEYGEN_API_KEY="<your-key>"
+export HEYGEN_API_KEY="[REDACTED]"
 ```
 
 Store it via the project's existing secret-management convention (e.g.
 `.agentkit/.env`, `~/.agentkit/.env`) rather than committing it. Never print
 or log the key value.
+
+## Optional: Docker for deterministic renders
+
+`hyperframes render --docker` runs the pipeline inside the published image, which
+pins Chrome and FFmpeg versions. Use it when byte-for-byte reproducibility across
+machines matters and a local install is acceptable. Not required for normal
+rendering.

@@ -151,6 +151,13 @@ function loadAkignore({ cwd = process.cwd(), environment = process.env } = {}) {
 
   const userMatcher = userPatterns.length > 0 ? createMatcher(userPatterns) : null;
   const combinedMatcher = projectPatterns.length > 0 ? createMatcher([...userPatterns, ...projectPatterns]) : userMatcher;
+  // A rule that cannot compile may be a negation that re-protects a path, so
+  // dropping only that line could skip a file the user meant to guard. Load
+  // no rules at all instead; the caller keeps every path guarded.
+  const invalid = [userMatcher, combinedMatcher].flatMap(matcher => (matcher ? matcher.invalid : []));
+  if (invalid.length > 0) {
+    throw new Error(`.akignore rule ${JSON.stringify(invalid[0].pattern)} cannot compile: ${invalid[0].error}`);
+  }
 
   /**
    * Which scope skips the path, or null when it stays protected. A project
@@ -163,8 +170,13 @@ function loadAkignore({ cwd = process.cwd(), environment = process.env } = {}) {
     const relative = path.relative(projectRoot, realPath(path.resolve(resolvedCwd, word)));
     if (!relative || relative.startsWith('..') || path.isAbsolute(relative)) return null;
     const projectPath = relative.split(path.sep).join('/');
-    if (!matchPath(combinedMatcher, projectPath).blocked) return null;
-    return userMatcher && matchPath(userMatcher, projectPath).blocked ? 'user' : 'project';
+    try {
+      if (!matchPath(combinedMatcher, projectPath).blocked) return null;
+      return userMatcher && matchPath(userMatcher, projectPath).blocked ? 'user' : 'project';
+    } catch {
+      // A path the matcher cannot check is never skipped: it stays protected.
+      return null;
+    }
   }
 
   return {

@@ -19,6 +19,17 @@ function claudeConfigDir(envObj = process.env) {
   return dir || null;
 }
 
+// claudeSecureStorageDir mirrors where Claude Code keeps a profile's
+// credentials: the raw, NFC-normalized override, CLAUDE_SECURESTORAGE_CONFIG_DIR
+// first, or null for the default profile. The Go usage reader derives the same.
+function claudeSecureStorageDir(envObj = process.env) {
+  for (const key of ['CLAUDE_SECURESTORAGE_CONFIG_DIR', 'CLAUDE_CONFIG_DIR']) {
+    const value = envObj?.[key];
+    if (typeof value === 'string' && value !== '') return value.normalize('NFC');
+  }
+  return null;
+}
+
 function sha256Hex(value) {
   return crypto.createHash('sha256').update(value).digest('hex');
 }
@@ -131,18 +142,17 @@ function hasAnthropicRuntimeOverride(envObj = process.env) {
     .some((key) => typeof envObj?.[key] === 'string' && envObj[key].trim() !== '');
 }
 
-// readClaudeCredentials reads the credentials of the Claude config directory
-// in use: CLAUDE_CONFIG_DIR when set, otherwise ~/.claude. A profile's own
-// directory never falls back to the default account's credentials. On macOS
-// Claude Code keeps them in the keychain, under a service name suffixed with
-// a hash of a non-default config directory.
+// readClaudeCredentials reads the credentials of the Claude profile in use.
+// A profile's own directory never falls back to the default account's
+// credentials. On macOS Claude Code keeps them in the keychain, under a
+// service name suffixed with a hash of a non-default profile directory.
 function readClaudeCredentials({
   platform = os.platform(),
   homedir = os.homedir(),
   env: envObj = process.env,
   execSyncImpl = execSync
 } = {}) {
-  const configDir = claudeConfigDir(envObj);
+  const configDir = claudeSecureStorageDir(envObj);
   if (platform === 'darwin') {
     const service = configDir
       ? `Claude Code-credentials-${sha256Hex(configDir).slice(0, 8)}`
@@ -166,6 +176,25 @@ function readClaudeCredentials({
   } catch {
     return null;
   }
+}
+
+// The active profile and its secure storage can be configured separately.
+function readClaudeProfileAccount({ homedir = os.homedir(), env: envObj = process.env } = {}) {
+  const dir = envObj?.CLAUDE_CONFIG_DIR;
+  const files = typeof dir === 'string' && dir !== ''
+    ? [path.join(dir.normalize('NFC'), '.config.json'), path.join(dir, '.claude.json')]
+    : [path.join(homedir, '.claude', '.config.json'), path.join(homedir, '.claude.json')];
+  for (const file of files) {
+    let raw;
+    try { raw = fs.readFileSync(file, 'utf8'); } catch { continue; }
+    try {
+      const account = JSON.parse(raw)?.oauthAccount?.accountUuid;
+      return typeof account === 'string' ? account.trim() : '';
+    } catch {
+      return '';
+    }
+  }
+  return '';
 }
 
 function getClaudeAccessTokenFromCredentials(credentials) {
@@ -251,7 +280,7 @@ async function fetchUsageLimits(options = {}) {
     : null;
 
   try {
-    const response = await fetchImpl('https://api.anthropic.com/api/oauth/usage', {
+    const request = {
       method: 'GET',
       headers: {
         Accept: 'application/json',
@@ -261,8 +290,19 @@ async function fetchUsageLimits(options = {}) {
         'User-Agent': userAgent
       },
       signal: controller?.signal
-    });
-
+    };
+    const expectedAccount = readClaudeProfileAccount(options);
+    if (expectedAccount) {
+      const profile = await fetchImpl('https://api.anthropic.com/api/oauth/profile', request);
+      if (!profile.ok) {
+        return { ok: false, cacheStatus: 'unavailable', note: 'profile-unavailable', data: null };
+      }
+      const account = (await profile.json())?.account?.uuid;
+      if (typeof account !== 'string' || account.trim() !== expectedAccount) {
+        return { ok: false, cacheStatus: 'unavailable', note: 'profile-account-mismatch', data: null };
+      }
+    }
+    const response = await fetchImpl('https://api.anthropic.com/api/oauth/usage', request);
     if (!response.ok) {
       return { ok: false, cacheStatus: 'unavailable', note: `http-${response.status}`, data: null };
     }
@@ -296,6 +336,7 @@ module.exports = {
   DEFAULT_FETCH_TIMEOUT_MS,
   DEFAULT_ELIGIBILITY_CACHE_TTL_MS,
   claudeConfigDir,
+  claudeSecureStorageDir,
   getUsageCachePath,
   getQuotaEligibilityCachePath,
   readUsageCache,
