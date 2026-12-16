@@ -22,16 +22,22 @@ test('verify-prereqs: MOCK_FFMPEG_PRESENT is ignored without AK_HYPERFRAMES_TEST
   assert.doesNotMatch(result.stdout, /\(mocked\)/);
 });
 
-test('verify-prereqs: Node >= 22 + FFmpeg + FFprobe present -> exit 0, stdout contains READY', () => {
+test('verify-prereqs: Node >= 22.19 + FFmpeg + FFprobe present -> exit 0, stdout contains READY', () => {
   const result = runScript([], { MOCK_FFMPEG_PRESENT: '1' });
   assert.equal(result.status, 0, result.stderr);
   assert.match(result.stdout, /READY/);
 });
 
-test('verify-prereqs: Node < 22 via MOCK_NODE_VERSION -> non-zero exit, stderr mentions Node 22', () => {
+test('verify-prereqs: Node < 22.19 via MOCK_NODE_VERSION -> non-zero exit, stderr mentions Node 22.19', () => {
   const result = runScript([], { MOCK_NODE_VERSION: '18.0.0', MOCK_FFMPEG_PRESENT: '1' });
   assert.notEqual(result.status, 0);
-  assert.match(result.stderr, /Node 22/);
+  assert.match(result.stderr, /Node 22\.19/);
+});
+
+test('verify-prereqs: Node 22.18 is below the 22.19 floor -> non-zero exit', () => {
+  const result = runScript([], { MOCK_NODE_VERSION: '22.18.0', MOCK_FFMPEG_PRESENT: '1' });
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /Node 22\.19/);
 });
 
 test('verify-prereqs: FFmpeg missing via MOCK_FFMPEG_PRESENT=0 -> non-zero exit, stderr mentions FFmpeg', () => {

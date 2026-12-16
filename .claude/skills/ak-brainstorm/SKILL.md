@@ -8,7 +8,7 @@ license: Proprietary
 argument-hint: "[topic or problem] [--ask] [--advice] [--html] [--ak-render] [--report] [--ultra] [--yagni] [--no-antv|--no-diagram-design|--no-editorial-visuals]"
 metadata:
   author: agentkit
-  version: "2.9.1"
+  version: "2.9.2"
   workflow:
     precedes: [ak-plan, ak-cook]
 ---
@@ -33,6 +33,7 @@ Conditional fields:
 
 - **Trade-offs:** required whenever option exploration ran (≥2 viable approaches). For each compared approach, name the assumption it depends on most and the condition under which it fails first.
 - **Better approaches:** required when inspection surfaced an approach superior to the one the user proposed or implied. State concrete evidence, operational delta, and cost of switching.
+- **Unverified:** required when the recommended direction's quality rests on a claim not yet measured, or measured only on data built from the same assumptions as the approach (circular evaluation, such as scoring a rule-based method on data generated from those rules). State the claim, why it is unverified, and the cheapest independent check that would confirm or refute it.
 
 Omit the heading entirely when the condition does not hold. Never emit `Trade-offs: N/A` or empty placeholder bullets.
 When option exploration ran and no better approach was found, record: `Better approaches: none — recommended direction is the requested one (<evidence>)`.
@@ -98,7 +99,7 @@ All flags compose as their selected reference specifies.
 
 ## Handoff
 
-Pass the contract fields (with Trade-offs and Better approaches when present),
+Pass the contract fields (with Trade-offs, Better approaches and Unverified when present),
 chosen direction, evidence, and unresolved risks to the next owning workflow:
 
 - feature or documentation delivery: the installed plan skill, then `/ak-cook`;

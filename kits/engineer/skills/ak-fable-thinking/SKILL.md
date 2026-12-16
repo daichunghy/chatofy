@@ -1,6 +1,6 @@
 ---
 name: ak-fable-thinking
-description: "Reason by the Claude Fable 5.1 protocol: grounded claims, multi-hypothesis diagnosis, self-review, Floor checks for trick questions, Constraint Loops for exact formats."
+description: "Reason by the Fable protocol: grounded claims, multi-hypothesis diagnosis, self-review, Floor checks for trick questions, Constraint Loops for exact formats."
 when_to_use: "Invoke when being right beats being fast: root causes, reviews, architecture, strategy or contested claims."
 category: reasoning
 keywords: [reasoning, calibration, hypotheses, verification, rigor, evidence, fable-5, fable-5-1, constrained-writing, agentic, orchestration, subagents, runtimes, coding, research, security, vision, token-efficiency, skills, motion, animation, engineering-prose, engineering-standards, system-design, debugging, root-cause, solution-design, first-principles, sequential, creative]

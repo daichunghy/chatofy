@@ -101,7 +101,7 @@ def resolve_output_path(md_path: str, json_data: dict) -> str:
     case_id = case.get("id", "CTI-001")
     date = case.get("date", datetime.date.today().isoformat())
     directory = os.path.dirname(md_path) or "."
-    return os.path.join(directory, f"CTI-REPORT-{case_id}-{date}.docx")
+    return os.path.join(directory, f"{date}-CTI-REPORT-{case_id}.docx")
 
 
 def parse_args():

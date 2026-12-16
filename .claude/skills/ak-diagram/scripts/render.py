@@ -36,6 +36,10 @@ import sys
 import subprocess
 from pathlib import Path
 
+# Keep sibling imports working under `python -I`, which drops this folder from sys.path.
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import browser_runtime  # noqa: E402
+
 SKILL_ROOT = Path(__file__).resolve().parent.parent
 ASSETS = SKILL_ROOT / "assets"
 TOKENS_CSS = ASSETS / "tokens.css"
@@ -311,7 +315,7 @@ def _freeze_and_screenshot(html_path: Path, out_dir: Path, basename: str,
 
     result = {}
     with sync_playwright() as p:
-        browser = p.chromium.launch(headless=True, args=[
+        browser = browser_runtime.launch_chromium(p, [
             "--font-render-hinting=none",
             "--disable-lcd-text",
         ])
@@ -404,6 +408,9 @@ def main() -> int:
         result["svg"] = str(svg_path)
         want_svg = False  # already written; the browser is not needed for it
     if want_png or want_svg:
+        # Only this branch needs a browser; it re-runs under the managed
+        # Playwright env or stops with `ak skill install` guidance.
+        browser_runtime.ensure_playwright("PNG/SVG capture")
         result.update(_freeze_and_screenshot(
             html_path,
             args.out,

@@ -60,28 +60,35 @@ AgentKit keeps the user's changes in a personal kit overlay under `AGENTKIT_HOME
 a shared skill becomes a local fork under a non-`ak-` alias. Updates never overwrite
 either. The installed `ak-*` files stay untouched.
 
-1. Get the brief: `ak skills improve <skill> --session latest --dry-run --brief --json`
-   (add `--project <name>` outside a registered project). Show the redacted evidence
+1. Get the brief: `ak skills improve <skill> --runtime <runtime> --session <id> --dry-run --brief --json`
+   using the runtime and session selection that passed the probe (add `--project <name>`
+   outside a registered project). Show the redacted evidence
    to the user; never share it on their behalf.
 2. Write the draft in a new, empty scratch folder in the overlay layout the brief lists
    (`patches/<path>.diff` as an exact unified diff, or `files/<path>` for whole
    content). Keep it to the accepted proposal. Copy no secret, absolute path, session
    id or excerpt into it.
-3. Compile and gate: rerun with `--candidate <draft-dir> --dry-run`, show the diff and
-   findings, then rerun without `--dry-run` to record it. The base is the running
+3. Compile and gate: replace `--brief` with `--candidate <draft-dir>` in the
+   dry-run command, show the diff and findings, then rerun without `--dry-run`
+   to record it. The base is the running
    personal kit, else the foundation tree from `--kits-dir` (default
-   `$AGENTKIT_KITS_DIR` or `./kits`). Exit 2 means the draft is invalid, 5 the base is
+   `$AGENTKIT_KITS_DIR`, else `./kits`, then the cached build of each globally installed kit, so
+   no kits checkout is needed). Exit 2 means the draft is invalid, 5 the base is
    unresolved (report it and the `--kits-dir` the user should pass; do not guess), 7 a
    secret or path was refused: fix the draft, not the gate.
 4. Evaluate first: `ak skills evolution evaluate <candidateId>`. A `regressed` or
    `blocked` verdict stops the lane: report it and apply nothing.
 5. Preview the apply: `ak skills evolution apply <candidateId>`. A `regressed` or
    `blocked` verdict is not applied; report it. Otherwise add `--yes`, plus
-   `--plan <token>` when the preview asks, after showing `approval.reasons`. A SkillX
+   `--plan <token>` when the preview asks, after showing `approval.reasons`.
+   `evolve.plan_stale` means the personal kit changed since that preview (such as an
+   earlier apply): preview again with the command in `remediation` and show the new
+   reasons before using its token. A SkillX
    foundation the user does not own refuses with `evolve.apply_refused`; report it as
    proposal only.
 6. Project the personal kit with `ak skills kit apply <name>` (default `mine`) so the
-   runtime uses the change. Undo with `ak skills evolution rollback <candidateId>`.
+   runtime uses the change. Without `--scope` it uses the global scope when the skill
+   store is on only there. Undo with `ak skills evolution rollback <candidateId>`.
 
 A new `@local/<slug>` skill has no foundation: the candidate's base is its own tree in
 the personal kit, so the draft edits that tree directly. A missing personal kit

@@ -1,5 +1,7 @@
 #!/usr/bin/env node
 'use strict';
+// Under Grok Build, skip this Claude-compat copy when the Grok-native copy runs.
+try { require('./lib/grok-compat-duplicate-guard.cjs').exitIfGrokClaudeCompatDuplicate(__filename); } catch (_) { /* guard unavailable: run the hook */ }
 
 try {
   const fs = require('fs');

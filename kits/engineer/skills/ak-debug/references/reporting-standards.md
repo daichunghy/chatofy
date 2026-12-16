@@ -10,7 +10,7 @@ and label each cause as confirmed or likely.
 Use the naming pattern from the `## Naming` section injected by hooks; it includes the full path
 and computed date.
 
-**Example:** `plans/reports/debugger-260205-2215-api-500-investigation.md`
+**Example:** `plans/reports/260205-2215-debugger-api-500-investigation.md`
 
 ## Template
 

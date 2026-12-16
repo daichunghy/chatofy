@@ -1,7 +1,7 @@
 # Internal Scouting with Explore Subagents
 
-Use Explore subagents when SCALE >= 6 or external tools unavailable, and only
-when the active runtime permits the `delegate_agent` capability.
+Use Explore subagents when the search spans several independent domains and
+every condition in the Delegation Gate below holds.
 
 ## Delegation Gate
 
@@ -54,8 +54,7 @@ Instructions:
 - Search for relevant files matching the task
 - Use `search_files` capability for file discovery
 - List files with brief descriptions
-- Timeout: 3 minutes max
-- Skip if timeout reached
+- Stay inside {DIRECTORY}; report any part you did not cover
 
 Report format:
 ## Found Files
@@ -67,38 +66,18 @@ Report format:
 
 ## Spawning Strategy
 
-### Directory Division
-Split codebase logically:
-- `src/` - Source code
-- `lib/` - Libraries
-- `tests/` - Test files
-- `config/` - Configuration
-- `api/` - API routes
+Split along the repository's own boundaries (packages, apps, or top-level
+domains), sized so each scope fits one subagent's context window.
 
 ### Parallel Execution
 - Spawn all agents in a single assistant turn when the runtime supports parallel tool calls
 - Each agent gets distinct directory scope
 - No overlap between agents
 
-## Example
+## Stalled Agents
 
-User prompt: "Find authentication-related files"
-
-```
-Agent 1: Scout src/auth/, src/middleware/ for auth files
-Agent 2: Scout src/api/, src/routes/ for auth endpoints
-Agent 3: Scout tests/ for auth tests
-Agent 4: Scout lib/, utils/ for auth utilities
-Agent 5: Scout config/ for auth configuration
-Agent 6: Scout types/, interfaces/ for auth types
-```
-
-## Timeout Handling
-
-- Set 3-minute timeout per agent
-- Skip non-responding agents
-- Don't restart timed-out agents
-- Aggregate available results
+Don't block on a stalled agent and don't restart it. Aggregate what returned
+and list the uncovered scopes in the report.
 
 ## Reading File Content
 
@@ -111,7 +90,6 @@ wc -l path/to/file1.ts path/to/file2.ts path/to/file3.ts
 
 ### Step 2: Calculate Chunks
 - **Target:** ~500 lines per chunk (safe for most files)
-- **Max files per agent:** 3-5 small files OR 1 large file chunked
 
 **Chunking formula:**
 ```
@@ -137,12 +115,12 @@ File 500-1500 lines  → Split into 2-3 chunks
 File > 1500 lines    → Split into ceil(lines/500) chunks
 ```
 
-Spawn all in a single assistant turn only when delegation is permitted.
+Spawn all in a single assistant turn only when the user authorized delegation.
 
 ## Result Aggregation
 
 Combine results from all agents:
 1. Deduplicate file paths
 2. Merge descriptions
-3. Note any gaps/timeouts
+3. Note uncovered scopes
 4. List unresolved questions

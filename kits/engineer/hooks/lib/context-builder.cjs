@@ -24,6 +24,7 @@ const {
 	resolvePlanPath,
 	getReportsPath,
 	resolveNamingPattern,
+	buildReportNamePattern,
 	normalizePath,
 	toDisplayPath,
 	getGitBranch,
@@ -56,21 +57,23 @@ function execSafe(cmd) {
  * Resolve rules file path (local or global) with backward compat
  * @param {string} filename - Rules filename
  * @param {string} [configDirName='.claude'] - Config directory name
+ * @param {string} [baseDir] - Project root for lookup and absolute display paths
  * @returns {string|null} Resolved path or null
  */
-function resolveRulesPath(filename, configDirName = ".claude") {
+function resolveRulesPath(filename, configDirName = ".claude", baseDir) {
+	const cwd = baseDir || process.cwd();
 	// Try rules/ first (new location)
-	const localRulesPath = path.join(process.cwd(), configDirName, "rules", filename);
+	const localRulesPath = path.join(cwd, configDirName, "rules", filename);
 	const globalRulesPath = path.join(os.homedir(), ".claude", "rules", filename);
 
-	if (fs.existsSync(localRulesPath)) return `${configDirName}/rules/${filename}`;
+	if (fs.existsSync(localRulesPath)) return resolveAgainstBase(baseDir, `${configDirName}/rules/${filename}`);
 	if (fs.existsSync(globalRulesPath)) return `~/.claude/rules/${filename}`;
 
 	// Backward compat: try workflows/ (legacy location)
-	const localWorkflowsPath = path.join(process.cwd(), configDirName, "workflows", filename);
+	const localWorkflowsPath = path.join(cwd, configDirName, "workflows", filename);
 	const globalWorkflowsPath = path.join(os.homedir(), ".claude", "workflows", filename);
 
-	if (fs.existsSync(localWorkflowsPath)) return `${configDirName}/workflows/${filename}`;
+	if (fs.existsSync(localWorkflowsPath)) return resolveAgainstBase(baseDir, `${configDirName}/workflows/${filename}`);
 	if (fs.existsSync(globalWorkflowsPath)) return `~/.claude/workflows/${filename}`;
 
 	return null;
@@ -491,54 +494,26 @@ function buildUsageSection() {
 }
 
 /**
- * Build rules section
+ * Build rules section: only the per-machine locations of the rules and the
+ * skills venv. The rules themselves live in the kit's rule files, which the
+ * runtime loads once per session.
  * @param {Object} params
  * @param {string} [params.devRulesPath] - Path to dev rules
  * @param {string} [params.skillsVenv] - Path to skills venv
- * @param {string} [params.plansPath] - Absolute plans path, preventing wrong subdirectory creation
- * @param {string} [params.docsPath] - Absolute docs path
- * @returns {string[]} Lines for rules section
+ * @returns {string[]} Lines for rules section, empty when there is nothing to locate
  */
-function buildRulesSection({ devRulesPath, skillsVenv, plansPath, docsPath }) {
-	const lines = [`## Rules`];
+function buildRulesSection({ devRulesPath, skillsVenv }) {
+	const lines = [];
 
 	if (devRulesPath) {
-		lines.push(`- Read and follow development rules: "${devRulesPath}"`);
+		lines.push(`- If not already loaded, read development rules: ${JSON.stringify(devRulesPath)}`);
 	}
-
-	// Absolute paths prevent LLM confusion in multi-CLAUDE.md projects.
-	const plansRef = plansPath || "plans";
-	const docsRef = docsPath || "docs";
-	lines.push(`- Markdown files are organized in: Plans → "${plansRef}" directory, Docs → "${docsRef}" directory`);
-	lines.push(
-		`- **IMPORTANT:** DO NOT create markdown files outside of "${plansRef}" or "${docsRef}" UNLESS the user explicitly requests it.`,
-	);
 
 	if (skillsVenv) {
 		lines.push(`- Python scripts in .claude/skills/: Use \`${skillsVenv}\``);
 	}
 
-	lines.push(
-		`- When skills' scripts fail, report the failure unless the current task explicitly authorizes fixing skill code; only then fix and rerun.`,
-	);
-	lines.push(
-		`- When working with a database, always back up before any schema or data change (migration, drop, bulk update).`,
-	);
-	// YAGNI is opt-in: the model reads the request, so the condition lives in the
-	// instruction rather than in a prompt-parsing parameter threaded through here.
-	// The predicate must name the user's own request — this rules text is itself
-	// injected into the prompt, so "the prompt contains --yagni" would always be
-	// true and would silently re-enable YAGNI everywhere.
-	lines.push(
-		`- Follow **KISS (Keep It Simple, Stupid) - DRY (Don't Repeat Yourself)** principles. Deliver the full requested scope; add nothing unrequested. Apply **YAGNI** (challenge and cut scope not needed for the stated outcome) only when the user's own request explicitly passes the \`--yagni\` flag; this rules text mentioning the flag never counts.`,
-	);
-	lines.push(
-		`- Lead with the outcome. Keep reports short by being selective about what you include, not by compressing the writing into fragments, abbreviations, or arrow chains; write complete sentences.`,
-	);
-	lines.push(`- In reports, list any unresolved questions at the end, if any.`);
-	lines.push(``);
-
-	return lines;
+	return lines.length > 0 ? [`## Rules`, ...lines, ``] : [];
 }
 
 /**
@@ -593,7 +568,7 @@ function buildPlanContextSection({ planLine, reportsPath, gitBranch, validationM
 function buildNamingSection({ reportsPath, plansPath, namePattern }) {
 	return [
 		`## Naming`,
-		`- Report: \`${reportsPath}{type}-${namePattern}.md\``,
+		`- Report: \`${reportsPath}${buildReportNamePattern(namePattern)}.md\``,
 		`- Plan dir: \`${plansPath}/${namePattern}/\``,
 		`- Replace \`{type}\` with: agent name, report type, or context`,
 		`- Replace \`{slug}\` in pattern with: descriptive-kebab-slug`,
@@ -641,7 +616,7 @@ function buildReminder(params) {
 		...buildSessionSection(staticEnv),
 		...(contextEnabled ? buildContextSection(sessionContext) : []),
 		...(usageEnabled ? buildUsageSection() : []),
-		...(rulesEnabled ? buildRulesSection({ devRulesPath, skillsVenv, plansPath, docsPath }) : []),
+		...(rulesEnabled ? buildRulesSection({ devRulesPath, skillsVenv }) : []),
 		...buildPathsSection({ reportsPath, plansPath, docsPath, docsMaxLoc }),
 		...buildPlanContextSection({ planLine, reportsPath, gitBranch, validationMode, validationMin, validationMax }),
 		...buildNamingSection({ reportsPath, plansPath, namePattern }),
@@ -668,7 +643,8 @@ function buildReminderContext({ sessionContext, config, staticEnv, configDirName
 	const cfg = config || loadConfig({ includeProject: false, includeAssertions: false });
 
 	// Resolve paths
-	const devRulesPath = resolveRulesPath("development-rules.md", configDirName);
+	const rulesBaseDir = sessionContext?.sessionLaunchRoot || baseDir;
+	const devRulesPath = resolveRulesPath("development-rules.md", configDirName, rulesBaseDir);
 	const skillsVenv = resolveSkillsVenv(configDirName);
 
 	// Build plan context
@@ -724,9 +700,7 @@ function buildReminderContext({ sessionContext, config, staticEnv, configDirName
 			session: buildSessionSection(staticEnv),
 			context: contextEnabled ? buildContextSection(sessionContext) : [],
 			usage: usageEnabled ? buildUsageSection() : [],
-			rules: rulesEnabled
-				? buildRulesSection({ devRulesPath, skillsVenv, plansPath: params.plansPath, docsPath: params.docsPath })
-				: [],
+			rules: rulesEnabled ? buildRulesSection({ devRulesPath, skillsVenv }) : [],
 			paths: buildPathsSection({
 				reportsPath: params.reportsPath,
 				plansPath: params.plansPath,

@@ -13,9 +13,16 @@ run directory, or simply calling `advance` less often.
   runtimes that share an upstream account share one pool. Unknown quota or
   cost is not unlimited: admit serially or ask for a policy.
 - Check host headroom (CPU, memory, disk) before admitting heavy jobs, and
-  count the coordinator, running sessions and their builds and tests.
+  count the coordinator, running sessions and their builds and tests. Disk
+  I/O is usually the first limit when sessions share one drive: run
+  `scripts/disk_pressure.py` per [disk-pressure.md](disk-pressure.md) and take
+  the lowest admission of disk, CPU, memory and quota.
   Serialize heavy checks such as full preflights, browser suites and builds;
   parallelize cheap scouts.
+- At each check-in, run `ak host status --json` (per worktree) or read
+  `<AgentKit home>/host/inbox/*.json`, and relay each entry to the
+  sub-session working in that worktree; route its heavy commands through
+  `ak host gate -- <cmd>`.
 - Under pressure, stop calling `advance` for new work. Every internal job
   `advance` already handed out must be started, or settled through `accept`
   with a failed outcome; never leave it dangling. Never stop processes the run

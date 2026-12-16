@@ -16,7 +16,7 @@ preferences, etc.
 ## Selection order
 
 1. **Explicit config** — `journal.writing_style` set in `.agentkit/journal.yaml`
-   or `.agentkit/config.yaml` / `~/.agentkit/config.yaml` (`journal.writing_style`).
+   or `.agentkit/config.yaml` / `$AGENTKIT_HOME/config.yaml` (default `~/.agentkit/config.yaml`) (`journal.writing_style`).
    The value is the filename without `.md`, e.g. `writing_style: casual` selects
    `assets/writing-styles/casual.md`.
 2. **Alphabetical first** — when no explicit style is configured and multiple

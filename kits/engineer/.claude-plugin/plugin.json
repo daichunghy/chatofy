@@ -1,6 +1,6 @@
 {
   "name": "ak-engineer",
-  "version": "0.2.0+63bfdda843e9",
+  "version": "0.2.0+54050a601fb6",
   "description": "Engineer-specialized kit. Extends core additively with engineer-unique agents, skills, hooks, schemas, scripts.",
   "author": {
     "name": "AgentKit"

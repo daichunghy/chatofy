@@ -1,5 +1,7 @@
 #!/usr/bin/env node
 'use strict';
+// Under Grok Build, skip this Claude-compat copy when the Grok-native copy runs.
+try { require('./lib/grok-compat-duplicate-guard.cjs').exitIfGrokClaudeCompatDuplicate(__filename); } catch (_) { /* guard unavailable: run the hook */ }
 
 /**
  * Shows the skill self-improvement nudge at the start of a session.
@@ -23,6 +25,8 @@ const MAX_STDIN_BYTES = 1024 * 1024;
 const NUDGE_TIMEOUT_MS = 2500;
 const MAX_LINE_CHARS = 1200;
 const SELF_IMPROVE_RUN_ENV = 'AGENTKIT_SELF_IMPROVE_RUN';
+// omp runs these hooks through the AgentKit hook bridge.
+const SELF_IMPROVE_RUNTIMES = new Set(['claude-code', 'codex', 'omp']);
 
 function readStdin() {
   const chunks = [];
@@ -52,7 +56,7 @@ function main() {
   if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return;
   if (payload.hook_event_name !== 'SessionStart') return;
   const runtime = readRuntimeMarker();
-  if (runtime !== 'claude-code' && runtime !== 'codex') return;
+  if (!SELF_IMPROVE_RUNTIMES.has(runtime)) return;
   const binary = resolveAkBinary();
   if (!binary) return;
   const stdout = execFileSync(binary, AK_OPERATIONS[`self-improve-nudge-${runtime}`], {

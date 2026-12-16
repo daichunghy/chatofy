@@ -140,7 +140,7 @@ Deduplicate by root cause across code patterns, STRIDE, OWASP and personas. Atta
 | 2 | High     | A03 Inj  | api/users.ts:45 | SQL string concatenation | Use parameterized queries |
 ```
 
-If `--auto` mode is active in the cook workflow, save the report to `{CK_REPORTS_PATH}` or `plans/reports/security-{date}.md`.
+If `--auto` mode is active in the cook workflow, save the report to `{CK_REPORTS_PATH}` or `plans/reports/{date}-security.md`.
 
 ---
 

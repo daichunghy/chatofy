@@ -11,6 +11,13 @@ Platforms: midjourney, dalle, sd, flux, nano-banana
 
 import argparse
 import sys
+from pathlib import Path
+
+# `python3 -I` drops the script folder from sys.path; keep sibling imports working.
+_SCRIPT_DIR = str(Path(__file__).resolve().parent)
+if _SCRIPT_DIR not in sys.path:
+    sys.path.insert(0, _SCRIPT_DIR)
+
 from core import CSV_CONFIG, MAX_RESULTS, search, search_all_domains
 
 # Fix Windows cp1252 encoding: hardcoded emojis can't encode on Windows.

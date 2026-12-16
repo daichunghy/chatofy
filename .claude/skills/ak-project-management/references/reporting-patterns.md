@@ -72,9 +72,9 @@ Overview across all active plans.
 ## Report Naming
 
 Use pattern from `## Naming` section injected by hooks:
-`{reports-path}/pm-{date}-{time}-{slug}.md`
+`{reports-path}/{date}-{time}-pm-{slug}.md`
 
-Example: `plans/reports/pm-260205-2221-auth-progress.md`
+Example: `plans/reports/260205-2221-pm-auth-progress.md`
 
 ## Report Generation Workflow
 

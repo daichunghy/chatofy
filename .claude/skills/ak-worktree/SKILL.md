@@ -107,7 +107,7 @@ Track commands/PIDs/ports for any background processes started in the worktree a
 | Command | Usage | Description |
 |---------|-------|-------------|
 | `create` | `create [project] <feature>` | Create worktree |
-| `remove` | `remove <name-or-path>` | Remove worktree |
+| `remove` | `remove <name-or-path> [--force]` | Remove a clean worktree; refuses changed, untracked, or ignored files unless `--force` (`--dry-run` lists them) |
 | `info` | `info` | Repo info with worktree location |
 | `list` | `list` | List worktrees |
 | `status` | `status` | Inspect worktree health, normalized paths, and base-branch divergence |
@@ -127,6 +127,7 @@ When using `--json`, the command surfaces these high-signal fields:
 | `entries` | Prune output lines from `prune --json` |
 | `worktreePath` | Absolute path to the created worktree |
 | `worktreeRootSource` | How location was determined: `--worktree-root flag`, `agentkit project config`, `agentkit user config`, `WORKTREE_ROOT env`, `superproject (<name>)`, `monorepo internal`, or `sibling directory` |
+| `uncommittedChanges` | `{status, path}` porcelain entries a `remove` would lose: under `wouldRemove` for `--dry-run`, under `error` when `WORKTREE_DIRTY` refuses the removal |
 | `warnings` | Non-fatal notices, e.g. an absolute `worktree.root` in project config being skipped |
 
 ## Notes

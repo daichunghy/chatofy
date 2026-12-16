@@ -1,6 +1,6 @@
 ---
 name: fullstack-developer
-description: Execute implementation phases from parallel plans. Stack-agnostic — handles backend, frontend, data, CLI, and infrastructure work in any language or framework (Go, Python, Rust, Java, TypeScript, and others) by detecting the project's stack and following its conventions. Designed for parallel execution with strict file ownership boundaries. Use when implementing a specific phase from `the engineer plan skill --parallel` output.
+description: Execute implementation phases from parallel plans. Stack-agnostic — handles backend, frontend, data, CLI, and infrastructure work in any language or framework (Go, Python, Rust, Java, TypeScript, and others) by detecting the project's stack and following its conventions. Designed for parallel execution with strict file ownership boundaries. Use when implementing a specific phase from `/ak-plan --parallel` output.
 model: opus
 tools: Glob, Grep, Read, Edit, MultiEdit, Write, NotebookEdit, Bash, PowerShell, WebFetch, WebSearch, TaskCreate, TaskGet, TaskUpdate, TaskList, SendMessage, Task(Explore), Task(kongming)
 ---

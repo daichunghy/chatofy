@@ -10,6 +10,8 @@
  *   0 - Success (non-blocking, allows continuation)
  */
 
+// Under Grok Build, skip this Claude-compat copy when the Grok-native copy runs.
+try { require('./lib/grok-compat-duplicate-guard.cjs').exitIfGrokClaudeCompatDuplicate(__filename); } catch (_) { /* guard unavailable: run the hook */ }
 // Crash wrapper
 try {
   const fs = require('fs');
@@ -18,6 +20,7 @@ try {
     loadConfig,
     createSessionStateContext,
     resolveNamingPattern,
+    buildReportNamePattern,
     getGitBranch,
     getGitRoot,
     resolvePlanPath,
@@ -27,7 +30,7 @@ try {
     extractTaskListId,
     isHookEnabled
   } = require('./lib/ck-config-utils.cjs');
-  const { resolveSkillsVenv, resolveAgainstBase } = require('./lib/context-builder.cjs');
+  const { resolveSkillsVenv, resolveAgainstBase, resolveRulesPath } = require('./lib/context-builder.cjs');
   const { createHookTimer, logHookCrash } = require('./lib/hook-logger.cjs');
   const { safeDisplayValue } = require('./lib/session-state-renderer.cjs');
 
@@ -185,10 +188,10 @@ async function main() {
     // Core rules (minimal)
     lines.push(`## Rules`);
     lines.push(`- Reports → ${reportsPath}`);
-    // Predicate names the delegated task, not "the prompt": this line is itself
-    // injected, so a prompt-wide check would always match and re-enable YAGNI.
-    lines.push(`- KISS / DRY. Full requested scope, nothing extra. YAGNI only if the delegated task explicitly passes --yagni (this rules line does not count)`);
-    lines.push(`- Concise, list unresolved Qs at end`);
+    const rulesPath = resolveRulesPath('development-rules.md', '.claude', baseDir);
+    if (rulesPath) {
+      lines.push(`- If not already loaded, read development rules: ${JSON.stringify(rulesPath)}`);
+    }
     // Python venv rules (if venv exists)
     if (skillsVenv) {
       lines.push(`- Python scripts in .claude/skills/: Use \`${skillsVenv}\``);
@@ -201,7 +204,7 @@ async function main() {
     // path.join renders native separators, which would undo the display form the
     // path already arrived in. These two lines are read by the model and handed
     // back to a tool call, so they stay forward-slash on Windows too.
-    lines.push(`- Report: ${toDisplayPath(path.join(reportsPath, `${agentType}-${namePattern}.md`))}`);
+    lines.push(`- Report: ${toDisplayPath(path.join(reportsPath, `${buildReportNamePattern(namePattern, agentType)}.md`))}`);
     lines.push(`- Plan dir: ${toDisplayPath(path.join(plansPath, namePattern))}/`);
 
     // Add plan CLI commands for plan-aware agents.

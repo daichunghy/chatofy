@@ -5,7 +5,8 @@
  * Precedence (highest → lowest):
  *   1. Project `.agentkit/journal.yaml` (`journal.*` fields at top level)
  *   2. Project `.agentkit/config.yaml` `journal.*` block
- *   3. User `~/.agentkit/config.yaml` `journal.*` block
+ *   3. User `$AGENTKIT_HOME/config.yaml` `journal.*` block (default
+ *      `~/.agentkit/config.yaml`; skipped for a non-absolute AGENTKIT_HOME)
  *   4. Built-in defaults
  *
  * (Per-channel overrides, e.g. a channel's own `language`, are resolved by
@@ -25,6 +26,7 @@ const os = require('os');
 const { parseArgs } = require('util');
 
 const { parseYaml } = require('./mini-yaml-parser.cjs');
+const { getAgentkitHome } = require('./env-loader.cjs');
 
 const DEFAULTS = Object.freeze({
   language: 'English',
@@ -37,10 +39,6 @@ const DEFAULTS = Object.freeze({
   video: Object.freeze({ engine: 'auto' }),
   auto: true,
 });
-
-function getHomeDir() {
-  return process.env.HOME || process.env.USERPROFILE || os.homedir();
-}
 
 const MAX_ROOT_WALK_DEPTH = 64;
 
@@ -146,9 +144,9 @@ function discoverWritingStyle(projectRoot, explicitStyle) {
 function resolveConfig(options = {}) {
   const startDir = options.cwd || process.cwd();
   const projectRoot = options.projectRoot ? path.resolve(startDir, options.projectRoot) : findProjectRoot(startDir);
-  const homeDir = getHomeDir();
+  const agentkitHome = getAgentkitHome();
 
-  const userConfig = readYamlFile(path.join(homeDir, '.agentkit', 'config.yaml'));
+  const userConfig = agentkitHome ? readYamlFile(path.join(agentkitHome, 'config.yaml')) : {};
   const projectConfig = readYamlFile(path.join(projectRoot, '.agentkit', 'config.yaml'));
   const projectJournalYaml = readYamlFile(path.join(projectRoot, '.agentkit', 'journal.yaml'));
 

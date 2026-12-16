@@ -3,6 +3,9 @@
  *
  * Logs to .claude/hooks/.logs/hook-log.jsonl (JSON Lines format)
  * Auto-creates .logs/ directory and handles rotation (1000 lines max → 500 last)
+ * The default .logs/ sits inside the installed runtime tree, which teams may
+ * commit (project installs), so it also gets a .gitignore that ignores itself.
+ * A CK_HOOK_LOG_DIR override is the user's own location and is left untouched.
  * Uses only Node builtins (fs, path) — no external dependencies
  *
  * Export: logHook(hookName, data), createHookTimer(hookName, baseData), logHookCrash(hookName, error, data)
@@ -11,7 +14,10 @@
 const fs = require('fs');
 const path = require('path');
 
-const LOG_DIR = process.env.CK_HOOK_LOG_DIR || path.join(__dirname, '..', '.logs');
+const DEFAULT_LOG_DIR = path.join(__dirname, '..', '.logs');
+const LOG_DIR = process.env.CK_HOOK_LOG_DIR || DEFAULT_LOG_DIR;
+const IGNORES_LOG_DIR = LOG_DIR === DEFAULT_LOG_DIR;
+const LOG_GITIGNORE_FILE = path.join(LOG_DIR, '.gitignore');
 const LOG_FILE = path.join(LOG_DIR, 'hook-log.jsonl');
 const LOCK_FILE = path.join(LOG_DIR, 'hook-log.lock');
 const MAX_LINES = 1000;
@@ -63,6 +69,14 @@ function ensureLogDir() {
     }
   } catch (_) {
     // Fail silently — never crash
+  }
+  if (IGNORES_LOG_DIR) {
+    try {
+      // 'wx' never replaces or follows an existing entry; '*' also ignores itself.
+      fs.writeFileSync(LOG_GITIGNORE_FILE, '*\n', { encoding: 'utf-8', flag: 'wx' });
+    } catch (_) {
+      // Already present or unwritable: logging must still proceed
+    }
   }
 }
 

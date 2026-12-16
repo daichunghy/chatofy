@@ -41,9 +41,9 @@ auth mode), then apply exactly one row:
 
 | Detected host | Model for kongming | Effort / notes |
 |---------------|--------------------|----------------|
-| **Claude Code with subscription / OAuth** (Claude Max or equivalent; not API-key-only) | Claude **Fable 5** via kit tier `fable` (Claude Code keeps `model: fable` on the agent) | Prefer subscription sessions — Fable is subscription-backed. If Fable is unavailable on the account, hard-stop the advice spawn and say so; do not silently fall back to Sonnet/Opus and claim `--advice` ran on Fable. |
+| **Claude Code with subscription / OAuth** (Claude Max or equivalent; not API-key-only) | Claude Fable via kit tier `fable` (Claude Code keeps `model: fable` on the agent) | Prefer subscription sessions — Fable is subscription-backed. If Fable is unavailable on the account, hard-stop the advice spawn and say so; do not silently fall back to Sonnet/Opus and claim `--advice` ran on Fable. |
 | **Codex** | **`gpt-6-astra`** | **`low`** reasoning effort. Prefer the emitted `.codex/agents/kongming.toml` override (`model` + `model_reasoning_effort`). When the host requires an explicit model/effort on the delegate call, pass those same values. |
-| **Cursor** | Emitted agent model for `fable` → **`claude-fable-5-high`** | When `delegate_agent` requires an explicit `model` argument, pass that Cursor ID. Do not pass bare `fable`. |
+| **Cursor** | Emitted agent model for `fable` → **`claude-fable-5-high`** | When `delegate_agent` requires an explicit `model` argument, pass the emitted Cursor model ID. |
 | **Other / single-model hosts** (e.g. Pi inherit-only, Grok) | Strongest available session model | Tell the user in one sentence that `--advice` could not pin Fable/Astra and is same-model counsel. Still spawn `kongming` for the protocol; do not invent unavailable IDs. |
 
 ### Detection rules (practical)

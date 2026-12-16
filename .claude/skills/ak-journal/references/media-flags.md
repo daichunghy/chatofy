@@ -42,7 +42,7 @@ previously cached AI clips. Precedence:
 1. `--engine <name>` CLI flag on `generate-video.cjs`.
 2. `journal.video.engine` in project `.agentkit/config.yaml` or
    `.agentkit/journal.yaml`.
-3. `journal.video.engine` in user `~/.agentkit/config.yaml`.
+3. `journal.video.engine` in user `$AGENTKIT_HOME/config.yaml` (default `~/.agentkit/config.yaml`).
 4. Auto-detect: probes `~/.claude/skills/ak-hyperframes/SKILL.md` — if
    present, `hyperframes`; otherwise `remotion`.
 

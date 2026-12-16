@@ -28,6 +28,8 @@ For a page that needs both search and conversion work, split it: search structur
 headings, schema) belongs to the Marketing kit's SEO skill, while headline, CTA and persuasion
 copy stay here, checked against the CRO checklist.
 
+Style extraction from documents, images and video (`scripts/extract-writing-styles.py`) runs through multix and needs `GEMINI_API_KEY`, set as the `ak-ai-multimodal` skill's `.env.example` describes. Check whether it is set without printing it, and prefer the `ak secrets` vault (see the `ak-vault` skill).
+
 ## References
 
 | File | Purpose |

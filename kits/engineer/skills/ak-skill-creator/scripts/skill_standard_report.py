@@ -18,6 +18,11 @@ import sys
 from collections import Counter
 from pathlib import Path
 
+# `python3 -I` drops the script folder from sys.path; keep sibling imports working.
+_SCRIPT_DIR = str(Path(__file__).resolve().parent)
+if _SCRIPT_DIR not in sys.path:
+    sys.path.insert(0, _SCRIPT_DIR)
+
 from encoding_utils import configure_utf8_console
 from frontmatter_validation import MissingDependencyError
 from quick_validate import validate_skill_detailed

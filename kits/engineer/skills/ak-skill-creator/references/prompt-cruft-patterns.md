@@ -131,7 +131,7 @@ through a rewrite or scoped documented exemption, not by weakening CI gates.
    Assign confidence: High when the text is a known pattern or a session-proven cost
    and no keep-list reason applies; Medium when it needs a rewrite rather than a
    deletion; Low when it is a flag for the author.
-6. **Write the report** to `plans/reports/skill-audit-{YYMMDD-HHmm}-{slug}.md`:
+6. **Write the report** to `plans/reports/{YYMMDD-HHmm}-skill-audit-{slug}.md`:
    stated assumptions (scope, target model), inventory, session evidence, findings
    with `file:line`, pattern or signal, reason, and confidence, then a proposed diff
    with one hunk per High or Medium finding. Audit never edits skill files.

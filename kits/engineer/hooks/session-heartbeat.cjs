@@ -26,6 +26,8 @@
  */
 
 'use strict';
+// Under Grok Build, skip this Claude-compat copy when the Grok-native copy runs.
+try { require('./lib/grok-compat-duplicate-guard.cjs').exitIfGrokClaudeCompatDuplicate(__filename); } catch (_) { /* guard unavailable: run the hook */ }
 
 const crypto = require('crypto');
 const fs = require('fs');
@@ -262,7 +264,13 @@ function relayNotice(statePath) {
   const summary = acknowledgeAutoUpdate();
   if (!summary) return;
   const line = singleLine(summary);
-  if (line) process.stdout.write(`[agentkit] ${line}\n`);
+  if (line) process.stdout.write(`agentkit: ${line}\n`);
+}
+
+// Matches the ak CLI: on Windows only a drive-letter or UNC path is absolute.
+function isAbsoluteHome(value) {
+  if (process.platform === 'win32') return /^[A-Za-z]:[\\/]|^[\\/]{2}[^\\/]/.test(value);
+  return path.isAbsolute(value);
 }
 
 function main() {
@@ -271,7 +279,19 @@ function main() {
   const event = EVENTS.get(String(payload.hook_event_name || '').toLowerCase());
   if (!event) return;
 
-  const home = path.resolve(process.env.AGENTKIT_HOME || path.join(os.homedir(), '.agentkit'));
+  const override = process.env.AGENTKIT_HOME;
+  if (override && !isAbsoluteHome(override)) {
+    // Resolving it against the working directory would write state into the
+    // project. Warn once per session, not on every prompt.
+    if (event === 'SessionStart') {
+      process.stderr.write(
+        '[agentkit] session heartbeat skipped: AGENTKIT_HOME is not an absolute path. ' +
+          'Set AGENTKIT_HOME to an absolute path, or unset it to use ~/.agentkit.\n'
+      );
+    }
+    return;
+  }
+  const home = path.resolve(override || path.join(os.homedir(), '.agentkit'));
   const stateDir = path.join(home, 'state');
   const heartbeatsDir = path.join(stateDir, 'session-heartbeats');
   const sessionId = sessionIdFrom(payload);

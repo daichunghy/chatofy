@@ -1,5 +1,7 @@
 #!/usr/bin/env node
 'use strict';
+// Under Grok Build, skip this Claude-compat copy when the Grok-native copy runs.
+try { require('./lib/grok-compat-duplicate-guard.cjs').exitIfGrokClaudeCompatDuplicate(__filename); } catch (_) { /* guard unavailable: run the hook */ }
 
 /**
  * Records the end of an agent session for skill self-improvement.
@@ -8,7 +10,9 @@
  * `ak skills self-improve record`, which checks consent, reads the transcript
  * the payload names and appends a bounded, content-free event. Nothing here
  * reads the transcript, calls a model or decides anything, so the hook path
- * stays a single short subprocess. Claude Code and Codex record at SessionEnd.
+ * stays a single short subprocess. Claude Code and Codex record at SessionEnd;
+ * omp records at its session_shutdown, which the AgentKit hook bridge delivers
+ * as a Claude-style SessionEnd payload.
  *
  * Like every hook it exits 0 with no output: a missing or old binary, a
  * disabled preference and a busy store are all ordinary states.
@@ -21,6 +25,7 @@ const { AK_OPERATIONS, resolveAkBinary } = require('./lib/ak-prefs-client.cjs');
 
 const MAX_STDIN_BYTES = 1024 * 1024;
 const RECORD_TIMEOUT_MS = 2500;
+const SELF_IMPROVE_RUNTIMES = new Set(['claude-code', 'codex', 'omp']);
 
 function readStdin() {
   const chunks = [];
@@ -48,7 +53,7 @@ function main() {
   const payload = JSON.parse(raw);
   if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return;
   const runtime = readRuntimeMarker();
-  if (runtime !== 'claude-code' && runtime !== 'codex') return;
+  if (!SELF_IMPROVE_RUNTIMES.has(runtime)) return;
   if (payload.hook_event_name !== 'SessionEnd') return;
   const binary = runtime && resolveAkBinary();
   if (!binary) return;

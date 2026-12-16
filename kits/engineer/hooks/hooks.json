@@ -26,6 +26,18 @@
         ]
       },
       {
+        "matcher": "Bash|PowerShell",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": [
+              "${CLAUDE_PLUGIN_ROOT}/hooks/host-pressure-reminder.cjs"
+            ]
+          }
+        ]
+      },
+      {
         "matcher": "*",
         "hooks": [
           {
@@ -99,6 +111,18 @@
             "command": "node",
             "args": [
               "${CLAUDE_PLUGIN_ROOT}/hooks/scout-block.cjs"
+            ]
+          }
+        ]
+      },
+      {
+        "matcher": "Bash|PowerShell",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": [
+              "${CLAUDE_PLUGIN_ROOT}/hooks/destructive-command-guard.cjs"
             ]
           }
         ]
@@ -204,13 +228,6 @@
             "type": "command",
             "command": "node",
             "args": [
-              "${CLAUDE_PLUGIN_ROOT}/hooks/cook-after-plan-reminder.cjs"
-            ]
-          },
-          {
-            "type": "command",
-            "command": "node",
-            "args": [
               "${CLAUDE_PLUGIN_ROOT}/hooks/session-state.cjs"
             ]
           },
@@ -253,6 +270,18 @@
       }
     ],
     "SubagentStop": [
+      {
+        "matcher": "Plan|planner",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": [
+              "${CLAUDE_PLUGIN_ROOT}/hooks/cook-after-plan-reminder.cjs"
+            ]
+          }
+        ]
+      },
       {
         "matcher": "*",
         "hooks": [
@@ -308,6 +337,13 @@
             "command": "node",
             "args": [
               "${CLAUDE_PLUGIN_ROOT}/hooks/usage-quota-cache-refresh.cjs"
+            ]
+          },
+          {
+            "type": "command",
+            "command": "node",
+            "args": [
+              "${CLAUDE_PLUGIN_ROOT}/hooks/host-pressure-reminder.cjs"
             ]
           }
         ]

@@ -2,6 +2,14 @@
 import subprocess
 import tempfile
 import threading
+import sys
+from pathlib import Path
+
+# `python3 -I` drops the script folder from sys.path; keep sibling imports working.
+_SCRIPT_DIR = str(Path(__file__).resolve().parent)
+if _SCRIPT_DIR not in sys.path:
+    sys.path.insert(0, _SCRIPT_DIR)
+
 from semantic_routing_contract import decode, encoded, unwrap
 
 # Mirrors the ak CLI skill-routing-eval input bound: 131072-byte request plus envelope headroom.

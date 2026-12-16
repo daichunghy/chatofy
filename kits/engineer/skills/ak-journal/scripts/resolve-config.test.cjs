@@ -18,13 +18,18 @@ function makeHome() {
   return fs.mkdtempSync(path.join(os.tmpdir(), 'ak-journal-resolve-config-home-'));
 }
 
+// The suite builds its own homes; an AGENTKIT_HOME inherited from the shell
+// or a preflight sandbox would redirect the user config away from them.
+delete process.env.AGENTKIT_HOME;
+
 function withHome(homeDir, fn) {
   const original = process.env.HOME;
   process.env.HOME = homeDir;
   try {
     return fn();
   } finally {
-    process.env.HOME = original;
+    if (original === undefined) delete process.env.HOME;
+    else process.env.HOME = original;
   }
 }
 
@@ -219,7 +224,7 @@ test('resolveConfig: --json CLI output is valid parseable JSON with resolved fie
     const result = spawnSync(
       process.execPath,
       [path.join(__dirname, 'resolve-config.cjs'), '--project-root', projectRoot, '--json'],
-      { encoding: 'utf8', env: { ...process.env, HOME: homeDir } }
+      { encoding: 'utf8', env: { ...process.env, HOME: homeDir, AGENTKIT_HOME: path.join(homeDir, '.agentkit') } }
     );
     assert.equal(result.status, 0, result.stderr);
     const parsed = JSON.parse(result.stdout);
@@ -237,7 +242,7 @@ test('resolveConfig: CLI without --json still prints valid compact JSON', () => 
     const result = spawnSync(
       process.execPath,
       [path.join(__dirname, 'resolve-config.cjs'), '--project-root', projectRoot],
-      { encoding: 'utf8', env: { ...process.env, HOME: homeDir } }
+      { encoding: 'utf8', env: { ...process.env, HOME: homeDir, AGENTKIT_HOME: path.join(homeDir, '.agentkit') } }
     );
     assert.equal(result.status, 0, result.stderr);
     const parsed = JSON.parse(result.stdout);
@@ -288,5 +293,31 @@ test('findProjectRoot: a project marker below home still wins', () => {
     });
   } finally {
     cleanup(homeDir);
+  }
+});
+
+test('resolveConfig: user config comes from $AGENTKIT_HOME/config.yaml when AGENTKIT_HOME is set', () => {
+  const projectRoot = makeProject();
+  const homeDir = makeHome();
+  const agentkitHome = makeHome();
+  try {
+    fs.mkdirSync(path.join(homeDir, '.agentkit'), { recursive: true });
+    fs.writeFileSync(path.join(homeDir, '.agentkit', 'config.yaml'), 'journal:\n  language: German\n');
+    fs.writeFileSync(path.join(agentkitHome, 'config.yaml'), 'journal:\n  language: Japanese\n');
+    withHome(homeDir, () => {
+      try {
+        process.env.AGENTKIT_HOME = agentkitHome;
+        assert.equal(resolveConfig({ projectRoot }).language, 'Japanese');
+        process.env.AGENTKIT_HOME = '';
+        assert.equal(resolveConfig({ projectRoot }).language, 'German');
+        // A relative AGENTKIT_HOME is refused: the user layer is skipped.
+        process.env.AGENTKIT_HOME = 'relative/ak-home';
+        assert.equal(resolveConfig({ projectRoot }).language, DEFAULTS.language);
+      } finally {
+        delete process.env.AGENTKIT_HOME;
+      }
+    });
+  } finally {
+    cleanup(projectRoot, homeDir, agentkitHome);
   }
 });

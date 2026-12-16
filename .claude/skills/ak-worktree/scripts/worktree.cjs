@@ -6,7 +6,7 @@
  * Usage: node worktree.cjs <command> [options]
  * Commands:
  *   create <project> <feature>  Create a new worktree (project optional for standalone)
- *   remove <name-or-path>       Remove a worktree and its branch
+ *   remove <name-or-path>       Remove a clean worktree and its branch
  *   info                        Get repo info (type, projects, env files)
  *   list                        List existing worktrees
  *   status                      Show worktree health and branch status
@@ -20,6 +20,7 @@
  *   --json                 Output in JSON format for LLM consumption
  *   --env <files>          Comma-separated list of .env files to copy (legacy)
  *   --dry-run              Show what would be done without executing
+ *   --force                remove: discard uncommitted, untracked, and ignored files
  *   --no-prefix            Skip branch prefix and preserve original case
  */
 
@@ -27,9 +28,8 @@ const { execSync, execFileSync } = require('child_process');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
-const os = require('os');
 
-const { resolveWorktreeRoot } = require('./resolve-worktree-root.cjs');
+const { resolveWorktreeRoot, agentkitHomeFromEnv } = require('./resolve-worktree-root.cjs');
 
 function sanitizeBranchPrefix(value) {
   const raw = String(value || '').trim().toLowerCase();
@@ -105,6 +105,10 @@ const dryRunIndex = args.indexOf('--dry-run');
 const dryRun = dryRunIndex > -1;
 if (dryRunIndex > -1) args.splice(dryRunIndex, 1);
 
+const forceIndex = args.indexOf('--force');
+const force = forceIndex > -1;
+if (forceIndex > -1) args.splice(forceIndex, 1);
+
 // --no-prefix: skip branch prefix and preserve original case in feature name
 const noPrefixIndex = args.indexOf('--no-prefix');
 const noPrefix = noPrefixIndex > -1;
@@ -160,6 +164,13 @@ function output(data) {
         console.log(`   git worktree remove ${data.worktreePath}`);
         console.log(`   git branch -d ${data.branch}`);
       }
+      if (data.wouldRemove && data.wouldRemove.uncommittedChanges.length > 0) {
+        const changes = data.wouldRemove.uncommittedChanges;
+        const verb = data.wouldRemove.force ? 'Would discard' : 'Blocks removal without --force';
+        console.log(`\n⚠️  ${verb}: ${changes.length} changed, untracked, or ignored path(s)`);
+        changes.slice(0, 20).forEach(c => console.log(`   ${c.status} ${c.path}`));
+        if (changes.length > 20) console.log(`   … and ${changes.length - 20} more`);
+      }
       if (data.envTemplatesCopied && data.envTemplatesCopied.length > 0) {
         console.log(`\n📄 Environment templates copied:`);
         data.envTemplatesCopied.forEach(t => console.log(`   ✓ ${t.from} → ${t.to}`));
@@ -211,6 +222,12 @@ function outputError(code, message, details = {}) {
     console.error(`\n❌ Error [${code}]: ${message}`);
     if (details.suggestion) {
       console.error(`   💡 ${details.suggestion}`);
+    }
+    if (details.uncommittedChanges) {
+      details.uncommittedChanges.slice(0, 20).forEach(c => console.error(`     ${c.status} ${c.path}`));
+      if (details.uncommittedChanges.length > 20) {
+        console.error(`     … and ${details.uncommittedChanges.length - 20} more`);
+      }
     }
     if (details.availableProjects) {
       console.error(`\n   Available projects:`);
@@ -355,18 +372,6 @@ function validateWorktreeRoot(rootPath) {
   return { valid: false, error: `Cannot create worktree directory: parent path does not exist: ${parent}` };
 }
 
-function getHomeDir() {
-  return process.env.HOME || process.env.USERPROFILE || os.homedir();
-}
-
-// The AgentKit home directory holding the user-scope config.yaml:
-// $AGENTKIT_HOME when set, otherwise <os-home>/.agentkit — matches every
-// other AGENTKIT_HOME-aware reader in the repo (e.g.
-// kits/engineer/skills/ak-show-off/scripts/preferences.js).
-function getAgentKitHome() {
-  return process.env.AGENTKIT_HOME || path.join(getHomeDir(), '.agentkit');
-}
-
 // Determine the worktree root directory with priority:
 // 0. Explicit --worktree-root flag (Claude's decision)
 // 1. Persisted AgentKit config: project .agentkit/config.yaml worktree.root
@@ -390,7 +395,10 @@ function getWorktreeRoot(gitRoot, isMonorepo, explicitRoot = null) {
   // Priority 1 & 2: Persisted AgentKit config (project scope, then user scope).
   // An invalid config value is a warning, never a hard error — it falls
   // through to the next priority instead of failing the command.
-  const configResult = resolveWorktreeRoot({ gitRoot, agentkitHome: getAgentKitHome() });
+  // A relative $AGENTKIT_HOME skips the user-scope config with a warning.
+  const home = agentkitHomeFromEnv();
+  const configResult = resolveWorktreeRoot({ gitRoot, agentkitHome: home.agentkitHome });
+  if (home.warning) configResult.warnings.unshift(home.warning);
   if (configResult.root) {
     const validation = validateWorktreeRoot(configResult.root);
     if (validation.valid) {
@@ -1130,6 +1138,28 @@ function cmdCreate() {
   });
 }
 
+// Porcelain -z keeps leading-space status codes and unusual file names intact.
+function getUncommittedChanges(worktreePath) {
+  let raw;
+  try {
+    raw = execFileSync('git', ['status', '--porcelain=v1', '-z', '--untracked-files=all', '--ignored=matching'], {
+      encoding: 'utf-8',
+      stdio: 'pipe',
+      cwd: worktreePath
+    });
+  } catch (error) {
+    return { changes: [], error: error.stderr?.toString().trim() || error.message };
+  }
+  const entries = raw.split('\0').filter(Boolean);
+  const changes = [];
+  for (let i = 0; i < entries.length; i++) {
+    const status = entries[i].slice(0, 2);
+    changes.push({ status, path: entries[i].slice(3) });
+    if (status[0] === 'R' || status[0] === 'C') i++;
+  }
+  return { changes, error: null };
+}
+
 function cmdRemove() {
   if (!arg1) {
     outputError('MISSING_WORKTREE', 'Worktree name or path is required', {
@@ -1191,8 +1221,9 @@ function cmdRemove() {
   const worktree = removableMatches[0];
   const worktreePath = worktree.path;
   const branchName = worktree.branch;
+  const status = getUncommittedChanges(worktreePath);
+  const forceCommand = `node worktree.cjs remove "${worktreePath}" --force`;
 
-  // Dry-run mode
   if (dryRun) {
     output({
       success: true,
@@ -1201,17 +1232,36 @@ function cmdRemove() {
       wouldRemove: {
         worktreePath,
         branch: branchName,
-        deleteBranch: !!branchName
+        deleteBranch: !!branchName,
+        force,
+        dirty: status.changes.length > 0,
+        uncommittedChanges: status.changes,
+        statusError: status.error || undefined
       }
     });
     return;
   }
 
-  // Remove worktree
-  const removeResult = gitArgs(['worktree', 'remove', worktreePath, '--force'], { silent: true });
+  if (!force && status.error) {
+    outputError('WORKTREE_REMOVE_FAILED', `Could not inspect worktree: ${worktreePath}`, {
+      suggestion: 'Check worktree access and retry removal',
+      gitError: status.error
+    });
+  }
+  if (!force && status.changes.length > 0) {
+    outputError('WORKTREE_DIRTY', `Worktree has ${status.changes.length} changed, untracked, or ignored path(s): ${worktreePath}`, {
+      suggestion: `Preserve those files first, or discard them with: ${forceCommand}`,
+      uncommittedChanges: status.changes
+    });
+  }
+  const removeArgs = ['worktree', 'remove', worktreePath];
+  if (force) removeArgs.push('--force');
+  const removeResult = gitArgs(removeArgs, { silent: true });
   if (!removeResult.success) {
     outputError('WORKTREE_REMOVE_FAILED', `Failed to remove worktree: ${worktreePath}`, {
-      suggestion: removeResult.stderr || 'Check if the worktree has uncommitted changes',
+      suggestion: force
+        ? (removeResult.stderr || 'Inspect the worktree with git worktree list')
+        : `${removeResult.stderr || 'git refused the removal'}\nIf the worktree can be discarded, run: ${forceCommand}`,
       gitError: removeResult.stderr
     });
   }
@@ -1282,7 +1332,7 @@ Usage: node worktree.cjs <command> [options]
 
 Commands:
   create <project> <feature>  Create a new worktree (project optional for standalone)
-  remove <name-or-path>       Remove a worktree and its branch
+  remove <name-or-path>       Remove a clean worktree and its branch
   info                        Get repo info (type, projects, env files)
   list                        List existing worktrees
   status                      Inspect worktree health and branch status
@@ -1296,6 +1346,7 @@ Options:
   --json                 Output in JSON format for LLM consumption
   --env <files>          Comma-separated list of .env files to copy (legacy)
   --dry-run              Show what would be done without executing
+  --force                remove: discard uncommitted, untracked, and ignored files
   --no-prefix            Skip branch prefix and preserve original case
   --help, -h             Show this help message`;
   console.log(help);

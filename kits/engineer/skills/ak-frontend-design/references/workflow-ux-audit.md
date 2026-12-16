@@ -17,7 +17,7 @@ or unfinished, with concrete fixes. Judge every finding against
 - Agree on destructive boundaries before clicking: do not submit real payments, send
   messages, delete data or change account settings. Use test records, or open the
   confirmation dialog and cancel it.
-- Create an evidence folder, for example `plans/reports/ux-audit-<date>/screenshots/`,
+- Create an evidence folder, for example `plans/reports/<date>-ux-audit/screenshots/`,
   and name every capture `<viewport>-<page>-<state>.png`.
 
 ## 2. Map the product
@@ -70,7 +70,7 @@ mark them as hypotheses.
 
 ## 5. Report
 
-Write the report to `plans/reports/ux-audit-<date>-<product>.md` (or the project's
+Write the report to `plans/reports/<date>-ux-audit-<product>.md` (or the project's
 report location). Base the fixes on `product-ui-patterns.md` for app surfaces and
 `taste-exemplars.md` for visual polish. Include:
 

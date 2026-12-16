@@ -4,11 +4,11 @@ description: "Create, validate or review implementation plans with acceptance cr
 when_to_use: "Invoke when work needs phases, architecture or a roadmap."
 category: workflow
 keywords: [planning, architecture, phases, roadmap, html, github, wiki, agentwiki, publish]
-argument-hint: "[task] [--fast|--hard|--deep|--parallel|--two|--debate|--ultra] [--tdd|--no-tasks] [--html] [--ak-render] [--github] [--wiki] [--advice] [--yagni] [--skip-journal] [--no-antv|--no-diagram-design|--no-editorial-visuals] OR [archive|red-team|validate]"
+argument-hint: "[task] [--auto|--fast|--hard|--deep|--parallel|--two|--debate|--ultra] [--tdd|--no-tasks] [--html] [--ak-render] [--github] [--wiki] [--advice] [--yagni] [--skip-journal] [--no-antv|--no-diagram-design|--no-editorial-visuals] OR [archive|red-team|validate]"
 license: Proprietary
 metadata:
   author: agentkit
-  version: "2.3.2"
+  version: "2.3.3"
 ---
 
 # Plan (`ak-plan`)
@@ -26,7 +26,7 @@ Create structured, verifiable implementation plans with phased execution roadmap
 
 | Mode / Subcommand | Flag / Argument | Purpose | Reference |
 |---|---|---|---|
-| **Auto-Detect** | (none) | Analyzes task complexity and chooses appropriate mode | `references/workflow-modes.md` |
+| **Auto-Detect** | `--auto` (default; same as no mode flag) | Analyzes task complexity and chooses appropriate mode | `references/workflow-modes.md` |
 | **Fast** | `--fast` | 0 research; direct analysis and rapid plan creation | `references/workflow-modes.md` |
 | **Hard** | `--hard` | Deep research, codebase scouting, red-team review, validation | `references/workflow-modes.md` |
 | **Deep** | `--deep` | Multi-phase exploration for complex/large-scale migrations | `references/workflow-modes.md` |

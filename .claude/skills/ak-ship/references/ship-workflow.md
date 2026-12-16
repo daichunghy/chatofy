@@ -28,8 +28,8 @@
 4. Run `git status` (never use `-uall`). Record task ownership and intended ship scope; preserve unrelated uncommitted changes.
 5. Read `git diff <target>...HEAD --stat` and `git log <target>..HEAD --oneline`.
 6. If `--dry-run`: output what would happen at each step and stop here. Do not
-   spawn `kongming`, activate `ak-review-pr`, publish social content, or perform
-   any mutation.
+   spawn `kongming` or the Step 5b scorer, activate `ak-review-pr`, publish
+   social content, or perform any mutation.
 7. If `--advice`, run the mandatory post-preflight Kongming checkpoint from
    `SKILL.md` before Step 2 or any mutation.
 
@@ -72,12 +72,30 @@ On failure, classify the cause. Repair branch-caused failures within scope, then
 2. For critical findings, verify the failure and repair in-scope defects. Ask only for a material missing decision or scope change; do not offer to bypass a real blocker. Record false positives with evidence.
 3. After fixes, re-run affected tests (Step 4) before continuing.
 4. Put informational findings in the PR body.
-## Mandatory advice checkpoint after Steps 4-5
+
+## Step 5b: Describe + Merge risk
+
+**Skip the scorer and mitigation if:** `--skip-risk` flag (the Change outline
+is still drawn). `--skip-review` does not skip this step.
+
+Load `merge-risk.md` and run it now, before Step 6: a mitigation may still
+change code, and the scorer must judge the diff that ships. Build one ship
+snapshot by hunk (branch commits plus this task's staged, unstaged and
+untracked hunks, never someone else's hunk in a shared file), draw the Change
+outline from it, score it with a fresh read-only `code-reviewer` subagent,
+mitigate inside the limits
+(only this task's hunks), re-run affected tests after any edit even under
+`--skip-tests`, and rescore at most once, with a critical pass on the
+mitigation delta. Keep the outline and the final risk card for Step 12; build
+gap links after Step 11 from the pushed commit SHA.
+
+## Mandatory advice checkpoint after Steps 4-5b
 
 If `--advice`, run the mandatory post-tests/local-review Kongming checkpoint
 before Step 6 or any versioning, changelog, commit, push, or PR write. This
-checkpoint remains mandatory when `--skip-review` skips Step 5; pass the skip
-reason together with test evidence. Record empty/error counsel and continue
+checkpoint remains mandatory when `--skip-review` skips Step 5 or `--skip-risk`
+skips the scorer; pass the skip reasons together with test evidence and the
+risk card when one exists. Record empty/error counsel and continue
 only according to the authoritative ship gates.
 
 ## Step 6: Version Bump, then Steps 7-9 (changelog, journal, docs)
@@ -108,7 +126,7 @@ or delete plan files.
 
 ## Step 10: Commit
 
-1. Stage only reviewed task-owned paths, including intended plan/version/docs artifacts: `git add -- <owned-paths>`. Inspect the staged diff against ship scope; do not absorb unrelated dirty files or existing staged work.
+1. Stage only reviewed task-owned changes, including intended plan/version/docs artifacts: `git add -- <owned-paths>`. Inspect the staged diff against ship scope; do not absorb unrelated dirty files or existing staged work. When Step 5b built a ship snapshot, stage its hunks rather than whole paths, so a file that also holds someone else's hunk ships only the task's: write the task's still-unstaged hunks with `git diff -- <path>`, trimmed exactly as for the snapshot, apply them with `git apply --cached`, and `git add` only whole task-created files. Before committing, `git diff <snapshot-tree> $(git write-tree)` must list only the Step 6-9 artifacts. When the snapshot patch was empty, nothing is applied here and the snapshot tree is HEAD's tree. If the check lists anything else, the commit would not match what was scored: unstage what is not the task's, or, when a task hunk is missing from the snapshot, rebuild the snapshot and rerun Step 5b on it. Do not commit until the check passes.
 2. Scan the staged diff for secrets (API keys, tokens, passwords). If found: **STOP**, warn the user, suggest `.gitignore`.
 3. Commit as `type(scope): description`, with version and changelog in the same commit.
 
@@ -135,8 +153,9 @@ Load `references/pr-template.md` and the shared contracts of the `ak-review-pr` 
 - `ak-review-pr/references/writing-language.md`
 - `ak-review-pr/references/pr-body-contract.md`
 
-Render the **seven required sections** plus Linked Issues / Ship Mode in the
-effective language, with exact `Closes #N` / `Relates to #N` keywords for the
+Render the **seven required sections** plus Linked Issues / Ship Mode, and the
+Step 5b `## Change outline` and `## Merge risk` sections, in the effective
+language, with exact `Closes #N` / `Relates to #N` keywords for the
 Step 2 issues. Keep the PR **title** English conventional-commit form.
 
 Create with `gh pr create --base <target-branch>`, or `gh pr edit` when a PR

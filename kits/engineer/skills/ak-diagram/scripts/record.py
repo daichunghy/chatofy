@@ -21,6 +21,10 @@ import sys
 import tempfile
 from pathlib import Path
 
+# Keep sibling imports working under `python -I`, which drops this folder from sys.path.
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import browser_runtime  # noqa: E402
+
 
 def _is_ffmpeg_binary(p: Path) -> bool:
     """True only for a real executable file whose name looks like an ffmpeg binary."""
@@ -55,7 +59,7 @@ def _capture_frames(html_path: Path, frames_dir: Path, duration_s: float, fps: i
     frames_dir.mkdir(parents=True, exist_ok=True)
 
     with sync_playwright() as p:
-        browser = p.chromium.launch(headless=True, args=[
+        browser = browser_runtime.launch_chromium(p, [
             "--font-render-hinting=none",
             "--disable-lcd-text",
         ])
@@ -125,6 +129,7 @@ def main() -> int:
 
     if not args.input.exists():
         raise SystemExit(f"input not found: {args.input}")
+    browser_runtime.ensure_playwright("MP4/GIF recording")
     ffmpeg = _find_ffmpeg()
 
     with tempfile.TemporaryDirectory(prefix="ak-diag-frames-") as tmp:

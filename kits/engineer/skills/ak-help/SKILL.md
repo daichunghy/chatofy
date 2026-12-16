@@ -1,13 +1,13 @@
 ---
 name: ak-help
-description: "Open the AgentKit help index of skills, commands and workflows."
+description: "Open AgentKit help for skills, commands and workflows."
 when_to_use: "Invoke when users ask how to use ak or which workflow to run."
 category: meta
 keywords: [help, index, commands, skills, usage]
 argument-hint: "[topic|skill|command]"
 metadata:
   author: agentkit
-  version: "1.0.1"
+  version: "1.0.2"
 ---
 
 # Help

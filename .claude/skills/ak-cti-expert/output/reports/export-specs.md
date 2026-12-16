@@ -155,9 +155,9 @@ pandoc "${MD_FILE}" -o "${DOCX_FILE}" --from markdown --to docx --standalone
 ### Naming Convention
 
 ```
-CTI-REPORT-[CASE-ID]-[YYYY-MM-DD].md        # Markdown source
-CTI-REPORT-[CASE-ID]-[YYYY-MM-DD].docx      # Word document (rich format)
-CTI-REPORT-[CASE-ID]-[YYYY-MM-DD].json      # Structured data (input to DOCX generator)
+[YYYY-MM-DD]-CTI-REPORT-[CASE-ID].md        # Markdown source
+[YYYY-MM-DD]-CTI-REPORT-[CASE-ID].docx      # Word document (rich format)
+[YYYY-MM-DD]-CTI-REPORT-[CASE-ID].json      # Structured data (input to DOCX generator)
 ```
 
 ### What's Included in Rich DOCX
@@ -197,9 +197,9 @@ Exports Indicators of Compromise extracted from case subjects as standalone mach
 
 | Format | Output File | Best For |
 |--------|-------------|----------|
-| `stix` | `IOC-{CASE_ID}-{date}.stix.json` | TAXII feeds, OpenCTI, MISP |
-| `flat` | `IOC-{CASE_ID}-{date}.txt` | Firewall blocklists, grep pipelines |
-| `csv`  | `IOC-{CASE_ID}-{date}.csv` | Excel, Splunk lookup tables, bulk import |
+| `stix` | `{date}-IOC-{CASE_ID}.stix.json` | TAXII feeds, OpenCTI, MISP |
+| `flat` | `{date}-IOC-{CASE_ID}.txt` | Firewall blocklists, grep pipelines |
+| `csv`  | `{date}-IOC-{CASE_ID}.csv` | Excel, Splunk lookup tables, bulk import |
 
 **IOC type coverage:** IPv4/IPv6 addresses, domains, URLs, email addresses, file hashes (MD5, SHA-1, SHA-256), usernames.
 

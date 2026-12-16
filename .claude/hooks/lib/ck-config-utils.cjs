@@ -835,6 +835,23 @@ function resolveNamingPattern(planConfig, gitBranch) {
 }
 
 /**
+ * Build the report file name pattern from a resolved naming pattern.
+ * Reports are date-first: the type goes after the date (and issue, when
+ * present) and before the slug, e.g. `261122-2005-{type}-{slug}`.
+ *
+ * @param {string} namePattern - Result of resolveNamingPattern
+ * @param {string} [type='{type}'] - Report type (agent role or action)
+ * @returns {string} Report name pattern without extension
+ */
+function buildReportNamePattern(namePattern, type = '{type}') {
+  if (!namePattern) return type;
+  if (namePattern.includes('{slug}')) {
+    return namePattern.replace('{slug}', () => `${type}-{slug}`);
+  }
+  return `${namePattern}-${type}`;
+}
+
+/**
  * Get current git branch (safe execution)
  * @param {string|null} cwd - Working directory to run git command from (optional)
  * @returns {string|null} Current branch name or null
@@ -924,6 +941,7 @@ module.exports = {
   formatDate,
   validateNamingPattern,
   resolveNamingPattern,
+  buildReportNamePattern,
   getGitBranch,
   getGitRoot,
   extractTaskListId,

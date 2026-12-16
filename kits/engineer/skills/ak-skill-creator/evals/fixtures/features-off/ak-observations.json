@@ -4,23 +4,27 @@
     "ak features list --json": {
       "exit": 0,
       "stdout": {
-        "features": [
-          {
-            "name": "skill_store",
-            "enabled": false
-          },
-          {
-            "name": "skill_overlays",
-            "enabled": false
-          },
-          {
-            "name": "skillx",
-            "enabled": false
-          }
-        ]
+        "schema_version": 1,
+        "kind": "features.list",
+        "data": {
+          "features": [
+            {
+              "name": "skill_store",
+              "enabled": false
+            },
+            {
+              "name": "skill_overlays",
+              "enabled": false
+            },
+            {
+              "name": "skillx",
+              "enabled": false
+            }
+          ]
+        }
       }
     },
-    "ak skills improve --help": {
+    "ak skills improve <skill> --runtime <runtime> --session <id> --dry-run": {
       "exit": 1,
       "stderr": "Error: unknown command \"improve\""
     }

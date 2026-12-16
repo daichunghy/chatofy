@@ -1,7 +1,7 @@
 ## Configuration
 
 Channels, language, writing style, and AI model defaults resolve from
-`.agentkit/journal.yaml` and `.agentkit/config.yaml` / `~/.agentkit/config.yaml`
+`.agentkit/journal.yaml` and `.agentkit/config.yaml` / `$AGENTKIT_HOME/config.yaml` (default `~/.agentkit/config.yaml`)
 via `scripts/resolve-config.cjs`:
 
 ```bash

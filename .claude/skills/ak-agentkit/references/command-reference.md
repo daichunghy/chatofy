@@ -33,7 +33,7 @@ call.
 | `ak plan add-phase` | `mutating` | Append a new phase-NN-<slug>.md to an existing plan |
 | `ak plan archive` | `mutating` | Archive a plan in the local plan store |
 | `ak plan check` | `mutating` | Mark all checkboxes in a phase file as done |
-| `ak plan cleanup` | `mutating` | Archive old closed plans (retention sweep) |
+| `ak plan cleanup` | `mutating` | Archive old closed plans or prune stale index rows |
 | `ak plan close` | `mutating` | Close a plan in the local plan store |
 | `ak plan create` | `mutating` | Bootstrap a new plan directory from template |
 | `ak plan kanban` | `diagnostic` | Display a kanban board of plan phases |
@@ -78,6 +78,21 @@ call.
 | `ak agents remove` | `mutating` | Remove an installed agent |
 | `ak agents search` | `read-only` | Search agents |
 | `ak agents show` | `read-only` | Show agent details |
+| `ak bwak analytics` | `read-only` | Read your showcase page analytics |
+| `ak bwak diff` | `read-only` | Show the semantic diff between the local draft and the remote draft |
+| `ak bwak init` | `mutating` | Scaffold a Build with AK workspace in the current directory |
+| `ak bwak listings` | `read-only` | List your showcase listings and listing quota |
+| `ak bwak mcp` | `diagnostic` | Serve the pinned Build with AK toolkit as an MCP server over stdio |
+| `ak bwak media` | `mutating` | List your finalized media assets, or upload one |
+| `ak bwak preview` | `diagnostic` | Serve a live local preview, or export a static preview bundle |
+| `ak bwak pull` | `mutating` | Pull a remote listing and its blocks into the local workspace |
+| `ak bwak push` | `mutating` | Push the local draft to Build with AK (atomic compare-and-swap) |
+| `ak bwak slug` | `read-only` | Check a showcase slug's format and live availability |
+| `ak bwak status` | `read-only` | Show the pinned Build with AK toolkit, how ak runs it, and the credential it would use |
+| `ak bwak studio` | `diagnostic` | Open the interactive Terminal Studio for the local draft |
+| `ak bwak submit` | `mutating` | Submit the pushed draft for moderation |
+| `ak bwak template` | `mutating` | List the curated layout templates, or apply one to the local draft |
+| `ak bwak validate` | `read-only` | Validate the local draft, or check it is ready to submit |
 | `ak content publish` | `mutating` | Publish a post to a channel |
 | `ak content queue cancel` | `mutating` | Cancel (remove) a scheduled post by ID |
 | `ak content queue list` | `read-only` | List scheduled posts |
@@ -95,11 +110,13 @@ call.
 | `ak render mcp` | `diagnostic` | Serve the pinned AK Render compiler as an MCP server over stdio |
 | `ak render validate` | `read-only` | Validate a Page Spec with the pinned AK Render compiler |
 | `ak run` | `mutating` | Run a skill via the configured agent adapter |
+| `ak skill env` | `read-only` | Print a skill's verified runtime env (interpreter and env paths) |
 | `ak skill install` | `mutating` | Add a skill to an installed kit and refresh its runtime env |
 | `ak skill remove` | `mutating` | Remove the per-skill runtime record (cache untouched) |
 | `ak skill repair` | `mutating` | Rebuild a corrupted per-skill runtime env |
 | `ak skill upgrade` | `mutating` | Re-resolve the per-skill env after editing skill.yaml |
 | `ak skill verify` | `read-only` | Report the per-skill runtime env health (ok \| missing \| corrupt) |
+| `ak skills audit` | `mutating` | Assess the security risk of skill packages without running them |
 | `ak skills evolution` | `read-only` | Review, evaluate, apply and roll back recorded skill evolution candidates |
 | `ak skills evolution apply` | `mutating` | Preview or apply a recorded candidate into a personal kit |
 | `ak skills evolution evaluate` | `mutating` | Re-run the offline evaluation of a recorded candidate |
@@ -140,6 +157,11 @@ call.
 | `ak skills restore` | `mutating` | Restore a deleted SkillX package within its 30-day window |
 | `ak skills route` | `read-only` | Pick the local skill for an intent, or answer NONE |
 | `ak skills search` | `read-only` | Search skills |
+| `ak skills security policy` | `mutating` | Show or set the default skill security mode |
+| `ak skills security status` | `read-only` | Show the skill security mode, scanner revision and enforcement coverage |
+| `ak skills security trust add` | `mutating` | Trust the current content digest of one skill |
+| `ak skills security trust list` | `read-only` | List trusted skill digests |
+| `ak skills security trust revoke` | `mutating` | Remove user trust for one digest |
 | `ak skills self-improve` | `read-only` | Record skill problems at session end and suggest an ak-dogfood review |
 | `ak skills self-improve disable` | `mutating` | Turn skill self-improve event recording off |
 | `ak skills self-improve enable` | `mutating` | Turn skill self-improve event recording on |
@@ -165,11 +187,38 @@ call.
 | `ak codex-agent-runtime serve` | `diagnostic` | Run the Codex agent MCP server over stdio |
 | `ak codex-agent-runtime unregister` | `mutating` | Idempotently remove ak-agent-runtime from ~/.codex/config.toml |
 | `ak mcp add` | `mutating` | Add or update an MCP server |
+| `ak mcp gateway approvals approve` | `mutating` | Let a tool call waiting for approval run once (a person, on a terminal) |
+| `ak mcp gateway approvals deny` | `mutating` | Refuse a tool call waiting for approval |
+| `ak mcp gateway approvals list` | `read-only` | List approval requests |
+| `ak mcp gateway connections add` | `mutating` | Connect an upstream MCP server to your gateway |
+| `ak mcp gateway connections credential` | `mutating` | Replace a connection's stored API key or header credential |
+| `ak mcp gateway connections disable` | `mutating` | Stop agents from seeing and calling a connection's tools |
+| `ak mcp gateway connections enable` | `mutating` | Let agents see and call a connection's tools again |
+| `ak mcp gateway connections list` | `read-only` | List your gateway connections |
+| `ak mcp gateway connections refresh` | `mutating` | Re-read a connection's tool catalog from the upstream |
+| `ak mcp gateway connections remove` | `mutating` | Delete a connection with its credential, catalog, approvals and policies |
+| `ak mcp gateway connections show` | `read-only` | Show one gateway connection |
+| `ak mcp gateway connections test` | `mutating` | Check that the gateway can reach and use a connection's upstream |
+| `ak mcp gateway health` | `read-only` | Show a connection's health without contacting the upstream |
+| `ak mcp gateway import apply` | `mutating` | Create gateway connections from an MCP client config |
+| `ak mcp gateway import preview` | `read-only` | Show what importing an MCP client config would create |
+| `ak mcp gateway login` | `mutating` | Sign in to the gateway's management API with a device code |
+| `ak mcp gateway logout` | `mutating` | Remove the gateway sign-in from this machine and revoke it |
+| `ak mcp gateway oauth complete` | `mutating` | Finish an upstream authorization with the gateway's confirmation code |
+| `ak mcp gateway oauth start` | `mutating` | Print the authorization URL of a connection's upstream |
+| `ak mcp gateway policies allow` | `mutating` | Add an allow policy rule (a person, on a terminal) |
+| `ak mcp gateway policies delete` | `mutating` | Remove a policy rule |
+| `ak mcp gateway policies list` | `read-only` | List your policy rules |
+| `ak mcp gateway policies set` | `mutating` | Add a deny or approve policy rule |
+| `ak mcp gateway status` | `read-only` | Show which gateways this machine is signed in to |
+| `ak mcp gateway tools accept` | `mutating` | Approve a quarantined tool's current definition and enable it |
+| `ak mcp gateway tools list` | `read-only` | List the tools of one connection or of all of them |
+| `ak mcp gateway tools reject` | `mutating` | Disable a connection's tool so agents can neither see nor call it |
 | `ak mcp link` | `mutating` | Mirror MCP servers into another adapter config |
 | `ak mcp list` | `read-only` | List discovered MCP servers |
 | `ak mcp remove` | `mutating` | Remove an MCP server |
 | `ak mcp show` | `read-only` | Show one discovered MCP server |
-| `ak mcp verify` | `read-only` | Verify MCP server stdio handshakes |
+| `ak mcp verify` | `read-only` | Verify MCP server initialize handshakes |
 | `ak migrate` | `mutating` | Migrate an existing legacy install to AgentKit |
 | `ak migrate prefs` | `mutating` | Migrate legacy preferences into AgentKit config.yaml |
 | `ak migrate rollback` | `mutating` | Roll back a failed migration to its pre-apply state |
@@ -223,6 +272,13 @@ call.
 | `ak eval workflow` | `mutating` | Inspect a bounded scenario, fix or debug decision without executing it |
 | `ak eval workflow-benchmark` | `read-only` | Replay labeled workflow decisions offline |
 | `ak feedback` | `diagnostic` | Send or export product feedback |
+| `ak guard doctor` | `read-only` | Run AK Guard local self-checks |
+| `ak guard run` | `mutating` | Run a runtime behind the local AK Guard gateway (route not yet certified) |
+| `ak guard scan` | `read-only` | Scan text from a file or stdin for credentials |
+| `ak guard status` | `read-only` | Show per-runtime route coverage |
+| `ak host gate` | `mutating` | Wait out a saturated host, then run a heavy command, at low priority while the host is busy |
+| `ak host status` | `read-only` | Sample CPU, memory, disk activity and free space into one verdict |
+| `ak host watch` | `diagnostic` | Keep one machine-wide watcher writing the host status snapshot |
 | `ak insights agents` | `read-only` | Inspect agents effectiveness |
 | `ak insights collect` | `mutating` | Collect native runtime observations |
 | `ak insights compare` | `read-only` | Compare paired benchmark variants |
@@ -253,10 +309,16 @@ call.
 | `ak sessions show` | `read-only` | Show paginated session messages |
 | `ak sessions stats` | `read-only` | Aggregate local session analytics |
 | `ak sessions tail` | `read-only` | Stream appended session messages |
+| `ak subscriptions connect` | `mutating` | Opt one provider account in, local-only or reported to your gateway |
+| `ak subscriptions disconnect` | `mutating` | Stop collecting a provider account and give its gateway grant up |
+| `ak subscriptions discover` | `mutating` | List the providers and accounts this machine can connect |
+| `ak subscriptions list` | `read-only` | Show this machine's subscription connections and their last sync |
+| `ak subscriptions sync` | `mutating` | Read connected accounts now and keep or report their snapshots |
 | `ak test benchmark` | `mutating` | Execute trusted regression corpus in isolated temporary workspaces |
 | `ak test classify-e2e` | `mutating` | Advise on changed E2E scenario classes without changing scheduling |
 | `ak test optimize` | `mutating` | Explain impact-selected checks, optionally execute trusted commands |
-| `ak usage limits` | `read-only` | Show usage-limit windows per provider |
+| `ak usage doctor` | `mutating` | Diagnose why provider-reported usage is missing |
+| `ak usage limits` | `mutating` | Show usage-limit windows per provider |
 | `ak usage summary` | `read-only` | Summarize local token usage for the current day, week, or month |
 | `ak versions` | `read-only` | List installed destination versions for ak, kits, and skills |
 | `ak watch dry-run` | `read-only` | Preview what `ak watch start` would post without actually posting |
@@ -268,6 +330,23 @@ call.
 
 | Command | Classify | Description |
 |---------|----------|-------------|
+| `ak account` | `read-only` | Show your AgentKit account: profile, entitlements and summary |
+| `ak account downloads` | `read-only` | List the kit versions your account may download |
+| `ak account entitlements` | `read-only` | List the kits your account is entitled to |
+| `ak account licenses` | `read-only` | List your AgentKit App and kit licenses |
+| `ak account orders` | `read-only` | List your orders with refund eligibility |
+| `ak account orders show` | `read-only` | Show one order and how to request its refund |
+| `ak account overview` | `read-only` | Show your account profile, entitlements and summary |
+| `ak account referrals` | `read-only` | Show your referral link, counters and referral tier |
+| `ak account security` | `read-only` | Show counts of your devices, CLI sessions, API keys and connected apps |
+| `ak account security api-keys` | `read-only` | List your API keys (masked) and their use |
+| `ak account security cli-sessions` | `read-only` | List the machines signed in with ak login |
+| `ak account security connected-apps` | `read-only` | List the apps you connected with OAuth and their scopes |
+| `ak account security devices` | `read-only` | List the devices activated with your app licenses |
+| `ak account teams` | `read-only` | List the teams you own or belong to |
+| `ak account teams members` | `read-only` | List a team's members and invitations |
+| `ak account teams show` | `read-only` | Show one team with its capacity |
+| `ak account updates` | `read-only` | Show your kit update windows and renewal price |
 | `ak api start` | `diagnostic` | Start the local API + proxy server |
 | `ak api status` | `read-only` | Show the running state of the API server |
 | `ak api stop` | `mutating` | Stop the running API server daemon |
@@ -279,6 +358,14 @@ call.
 | `ak config start` | `diagnostic` | Start the local dashboard server |
 | `ak config status` | `read-only` | Show the running state of the dashboard server |
 | `ak config stop` | `mutating` | Stop the running dashboard daemon |
+| `ak contributor` | `read-only` | Show your Contributor Program status, tier and benefits |
+| `ak contributor application` | `read-only` | Show your Contributor application and how to apply |
+| `ak contributor contributions` | `read-only` | List your contributions and their review status |
+| `ak contributor missions` | `read-only` | List the open Contributor missions (pilot) |
+| `ak contributor periods` | `read-only` | List your monthly points, qualified tier and decisions |
+| `ak contributor policy` | `read-only` | Show the scoring rules and tier thresholds in force |
+| `ak contributor publications` | `read-only` | List your submissions to the publishing queue (pilot) |
+| `ak contributor status` | `read-only` | Show your Contributor Program status, eligibility, tier and benefits |
 | `ak features list` | `read-only` | List preview feature flags with their source and state |
 | `ak license devices` | `read-only` | List devices bound to your AgentKit App license |
 | `ak license devices deactivate` | `mutating` | Deactivate a device bound to your AgentKit App license |
@@ -292,7 +379,7 @@ call.
 | `ak orchestrate output` | `read-only` | Read bounded redacted job output by byte offset |
 | `ak orchestrate plan-status` | `mutating` | Inspect persisted plan state and invalidate stale evidence |
 | `ak orchestrate prepare` | `mutating` | Validate and persist a resolved orchestration plan |
-| `ak orchestrate probe` | `read-only` | Discover installed coding runtimes without inference or authentication |
+| `ak orchestrate probe` | `read-only` | Discover installed coding runtimes; optionally list a signed-in runtime's models |
 | `ak orchestrate resume` | `mutating` | Reconnect to an existing run after a client or coordinator crash |
 | `ak orchestrate start` | `mutating` | Launch a new orchestrated run from a job graph file |
 | `ak orchestrate status` | `mutating` | Report a run's current lifecycle state |
@@ -329,7 +416,7 @@ call.
 | `ak secrets request` | `mutating` | Ask the operator for access to a secret without releasing it |
 | `ak secrets revoke` | `mutating` | Remove an agent's grants on a secret, or all of them |
 | `ak secrets rotate` | `mutating` | Replace an existing secret's value |
-| `ak secrets run` | `mutating` | Run one program with secrets in its environment, under exec grants |
+| `ak secrets run` | `mutating` | Run one program with secrets in its environment or on its stdin, under exec grants |
 | `ak secrets search` | `read-only` | Find stored secrets by metadata, never by value |
 | `ak secrets set` | `mutating` | Store a secret value |
 | `ak secrets sync disable` | `mutating` | Stop syncing on this device; local secrets stay |
@@ -339,6 +426,6 @@ call.
 | `ak secrets sync rotate-recovery` | `mutating` | Replace the recovery key, and optionally the vault password |
 | `ak secrets sync settle` | `mutating` | Resolve a sync conflict by choosing which value to keep |
 | `ak secrets sync status` | `read-only` | Show this device's sync state without contacting the server |
-| `ak secrets trust` | `mutating` | Show or re-pin a coding agent's trusted binary |
+| `ak secrets trust` | `mutating` | Show, re-pin, add or remove a coding agent's trusted binaries |
 | `ak whoami` | `read-only` | Show current AgentKit login and licensed kits |
 

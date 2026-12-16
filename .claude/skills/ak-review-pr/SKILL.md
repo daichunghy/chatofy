@@ -41,7 +41,7 @@ allowed-tools:
   - Task
 metadata:
   author: agentkit
-  version: "2.6.2"
+  version: "2.6.4"
 ---
 
 # Review Pull Request
@@ -77,11 +77,10 @@ write-op caveats.
 
 ## Argument parsing
 
-Strip mode flags, then tokenize the remainder into `PR_REFS`:
-
-```
-!`ARGS_STRIPPED="$(printf '%s' "$ARGUMENTS" | sed -E 's/[[:space:]]*--(fix|reply|merge|advice|ultra)([[:space:]]+|$)/ /g; s/,/ /g; s/^[[:space:]]+//; s/[[:space:]]+$//')" && PR_REFS="$ARGS_STRIPPED" && PR_COUNT="$(printf '%s\n' "$PR_REFS" | awk '{print NF}')" && printf 'PR_REFS=%s\nPR_COUNT=%s\n' "$PR_REFS" "$PR_COUNT"`
-```
+Parse `$ARGUMENTS` yourself; this skill runs no shell command to load, so it works under
+the default permission mode. Remove every `--fix`, `--reply`, `--merge`, `--advice` and
+`--ultra` token, treat commas as spaces and split the rest on whitespace. The resulting
+tokens, in order, are `PR_REFS`; their count is `PR_COUNT`.
 
 Each flag activates its mode from Modes when present anywhere in `$ARGUMENTS`. Within the per-PR loop, `PR_REF` is the current iteration's ref.
 

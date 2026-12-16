@@ -8,7 +8,7 @@ argument-hint: "\"<goal>\" [--fast]"
 license: Proprietary
 metadata:
   author: agentkit
-  version: "1.0.2"
+  version: "1.1.0"
 ---
 
 # Goal Warmup
@@ -48,7 +48,7 @@ Does not replace `ak-vibe` or `ak-issue-to-plan`.
    Never apply `outcome-change-request` or `blocker` as scope edits. Do not change
    global `ak-plan red-team` skill files.
 7. **No Ready packet** until the user confirms the final summary (contract + plan
-   path + preflight) via `ask_user`.
+   path + preflight + the Claude Code `/goal` turn bound when emitted) via `ask_user`.
 
 ## Pipeline
 
@@ -159,7 +159,14 @@ Scrub tool stdout/stderr before writing matrix rows.
 Templates: `references/handoff-packet.md`.
 
 **Ready packet must include:** locked contract, plan path/reference, preflight
-summary, scope guard, dual openers (Codex `/goal` + Claude long-run instruction).
+summary, scope guard, and three openers: Codex `/goal`, Claude Code `/goal`
+(one-line condition of at most 4,000 characters, emitted alone in a `~~~`
+fenced block, that keeps contract fields and acceptance commands verbatim and
+whose done clauses Claude prints into the
+conversation, with a turn bound; omitted with a reason only when it is too
+long, a command spans lines, or a signal cannot be shown in the conversation)
+and the Claude long-run instruction as the fallback where Claude Code `/goal`
+is unavailable.
 
 Scope guard (include in packet): at each phase boundary, compare proposed work
 to the locked contract; on material mismatch pause for user; do not finish under
@@ -192,8 +199,12 @@ Before claiming Ready, self-check assertions in `fixtures/*`.
 - Not a generic orchestrator (`ak-vibe`, `ak-issue-to-plan` stay separate).
 - Requires engineer kit (depends on advise/plan surfaces). Core-only installs
   will not receive this skill.
-- Provider honesty: Codex may use `/goal`; Claude gets the same packet as a
-  long-run session instruction — no claim of identical provider APIs.
+- Provider honesty: Codex and Claude Code both have `/goal`, but they work
+  differently. Claude Code's condition is judged after each turn by a small
+  model that reads only the conversation and calls no tools, so it gets its own
+  opener; Claude outside Claude Code, or Claude Code where `/goal` is
+  unavailable (untrusted folder, `disableAllHooks`, `allowManagedHooksOnly`),
+  gets the long-run instruction. No claim of identical provider APIs.
 - Deeper runtime enforcement of the contract is out of scope for v1.
 
 ## Decisions (v1)
@@ -209,12 +220,12 @@ See `references/decisions.md` (D1–D8 locked product defaults).
 - Plan: <path or session>
 - Preflight blockers: <n>
 - Fast path: used | refused | n/a
-- Next: paste packet into /goal or long-run session | supply blockers | choose option
+- Next: paste the matching opener (Codex `/goal`, Claude Code `/goal` or long-run) | supply blockers | choose option
 ```
 
 ## Workflow position
 
 **Typically starts from:** a raw long-run goal idea.  
 **Typically follows:** `/ak-advise`  
-**External handoff:** hands off to Codex `/goal` or a Claude long-run session (user-started), outside AgentKit's skill graph.  
+**External handoff:** hands off to Codex `/goal`, Claude Code `/goal` or a Claude long-run session (user-started), outside AgentKit's skill graph.  
 **Related:** `/ak-codex-goal` (draft goal wording), `/ak-plan`, `/ak-issue-to-plan`

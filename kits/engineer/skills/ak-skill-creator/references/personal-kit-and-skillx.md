@@ -19,12 +19,18 @@ rollback hold.
 
 | Signal | Read | Unlocks |
 |---|---|---|
-| Skill store on | `ak features list --json` → `features[name=skill_store].enabled` (this project); `.scopes.global` when present (global copies) | Runtime skill copies of that scope are projections; edit the source, not the copy |
-| Overlays on | same output, `skill_overlays.enabled` | Personal kit lane: `kit new-skill`, overlay, fork |
-| SkillX on | same output, `skillx.enabled` | Publish/sync may be suggested |
+| Skill store on | `ak features list --json` → `data.features[name=skill_store].enabled` (this project); `.scopes.global` when present (global copies) | Runtime skill copies of that scope are projections; edit the source, not the copy |
+| Overlays on | same output, `data.features[name=skill_overlays].enabled` | Personal kit lane: `kit new-skill`, overlay, fork |
+| SkillX on | same output, `data.features[name=skillx].enabled` | Publish/sync may be suggested |
 | SkillX linked | `ak skills link status --json` | Publish proposal can name the direct command; unlinked → one line pointing at `ak skills link` only when the user wants to publish |
 | Personal kit exists | `ak skills kit status --json` | Target kit: the kit already overlaying the skill, else `mine` |
-| Evolution available | `ak skills improve --help` exits 0 | `improve --session <id\|latest> --candidate` → `evolution evaluate/apply/rollback <candidateId>` |
+| Evolution available | `ak skills improve <skill> --runtime <runtime> --session <id> --dry-run` succeeds for the skill and selected session | `improve --candidate <dir>` with the same runtime and session selection, then `evolution evaluate/apply/rollback <candidateId>` |
+
+For the evolution probe, select the transcript runtime (`claude-code` or `omp`)
+and session ID that supplied the evidence. Add `--project <name>` outside a
+registered project. Repeat `--session <id>` for up to five sessions in the same
+runtime and project. If there is no supported, identifiable session or the probe fails,
+keep `--apply` proposal only and report the reason.
 
 Treat any of these as "not detected" and continue on the default flow: `ak` is
 not on PATH; a command or subcommand is unknown (non-zero exit with "unknown
@@ -64,8 +70,8 @@ The user decides.
   on; it is overwritten. Use an overlay, or a fork when the skill is shared
   across kits. Fork aliases never start with `ak-`.
 - `optimize --apply` with evolution available:
-  `ak skills improve <skill> --session latest --candidate <dir>` (or the
-  session ids the user picks) prints a candidate id → `ak skills evolution
+  `ak skills improve <skill> --runtime <runtime> --session <id> --candidate <dir>`
+  with the same evidence selection prints a candidate id → `ak skills evolution
   evaluate <candidateId>` → `evolution apply <candidateId>` only when evaluation
   passes → report `ak skills evolution rollback <candidateId>`. Without evolution, keep the default optimize
   flow (proposed diff, apply only with `--apply`).

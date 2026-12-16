@@ -8,7 +8,7 @@ argument-hint: "[input-file] [--format <svg|fragment|html>] [--preset <classic|s
 license: Proprietary; includes MIT- and ISC-licensed third-party material, see LICENSE.txt
 metadata:
   author: agentkit
-  version: "3.0.1"
+  version: "3.0.2"
   upstream_templates: cathrynlavery/diagram-design (MIT)
   design_reference: tt-a1i/archify (MIT; IR archetypes, presets and reader concepts only, no code vendored)
   vendored_pele_version: "1.6.0"
@@ -75,7 +75,27 @@ node scripts/compiler/compile.mjs --input diagram.json --format fragment --prese
 
 # Legacy Python wrapper (auto-detects typed IR vs Mermaid vs legacy template)
 python scripts/render.py --input diagram.json --out ./build/
+
+# Animated HTML to MP4 (or GIF with --gif); needs ffmpeg
+python scripts/record.py --input ./build/diagram.html --out ./build/diagram.mp4
 ```
+
+## Browser-Backed Exports
+
+The compiler never starts a browser. `render.py` does by default, because it
+captures a PNG: only `.mmd` input with `--no-png` (Pele SVG plus HTML) and
+`--dry-run` (HTML only) stay browser-free; for typed IR use the compiler's
+`--format svg`. `record.py` always needs the browser.
+Run `ak skill install engineer/ak-diagram` once to provision the pinned
+Playwright (`skill.yaml`) in an AgentKit-managed environment. The scripts ask
+`ak skill env engineer/ak-diagram --skill-dir <this skill> --json` (ak from
+`$AGENTKIT_BIN`, `~/.local/bin`, then PATH) for the verified interpreter and
+re-run under it; a Playwright in another Python is never used. When the env is
+missing or broken, or ak is absent or too old for `ak skill env`, they exit 4
+with ak's next step (`ak skill install`, `ak skill repair`, or upgrading ak),
+and a missing Chromium build prints the one `playwright install chromium`
+command to run.
+`python scripts/doctor.py` reports compiler and browser readiness separately.
 
 ## AK Render Page Embedding
 

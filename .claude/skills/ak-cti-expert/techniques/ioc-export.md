@@ -162,9 +162,9 @@ sha256,e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855,2026-02-
 Auto-saved alongside the case report per `output/reports/export-specs.md` auto-save rule:
 
 ```
-IOC-{CASE_ID}-{YYYY-MM-DD}.stix.json   # STIX bundle
-IOC-{CASE_ID}-{YYYY-MM-DD}.txt         # flat list
-IOC-{CASE_ID}-{YYYY-MM-DD}.csv         # CSV
+{YYYY-MM-DD}-IOC-{CASE_ID}.stix.json   # STIX bundle
+{YYYY-MM-DD}-IOC-{CASE_ID}.txt         # flat list
+{YYYY-MM-DD}-IOC-{CASE_ID}.csv         # CSV
 ```
 
 ---

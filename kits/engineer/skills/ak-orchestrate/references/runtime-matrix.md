@@ -87,6 +87,13 @@ Google Antigravity CLI (`agy`), and Grok Build (`grok`) independently.
 | Antigravity CLI (`agy`) | Google Antigravity headless documentation at `www.agy.dev/docs/cli/headless/` | Print input/output, model/agent discovery, sandbox on this OS, print timeout, conversation identity, instruction discovery |
 | Grok Build (`grok`) | Grok Build CLI reference at `docs.x.ai/build/cli/reference` | Single-turn/prompt-file input, structured terminal result, model discovery, permission/sandbox controls, nested agents, session identity |
 
+For `agy` model discovery, run `ak orchestrate probe --runtime agy --models --json`
+only when the user asks. The listing state is `available`, `auth_required`,
+`stale` (last good listing after a failed run) or `unknown`; never substitute
+a model for a missing listing. Listed session model IDs do not rate the
+per-agent tiers (`inherit|flash|pro`), which stay `unverified`: on agy
+1.5.21 an agent with `model: flash` reported the session default model.
+
 Do not copy Pi flags into OMP, equate an `agy` kit export with CLI execution
 support, or equate a Grok model available inside Pi with the Grok Build runtime.
 Verify whether native worktree flags actually apply in headless mode; otherwise

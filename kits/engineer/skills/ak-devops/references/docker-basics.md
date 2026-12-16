@@ -106,6 +106,21 @@ docker run --memory 512m --cpus 0.5 myapp:1.0
 docker run -it myapp:1.0 /bin/sh
 ```
 
+## Editing a Single-File Bind Mount
+
+A single-file bind mount (`-v $(pwd)/nginx.conf:/etc/nginx/nginx.conf`) pins the file's inode, not its path. Tools that write a new file and rename it over the path (`mv`, `sed -i`, `rsync` without `--inplace`, `scp` to a temp file then `mv`, most editors' atomic save) never reach the running container: it keeps reading the old inode, `nginx -s reload` reloads the old config and reports success, and host and container drift with no error. Docker Desktop's file sharing can behave the same way, so follow the same steps there.
+
+```bash
+cp nginx.conf nginx.conf.bak                        # 1. Back up
+cat new.conf > nginx.conf                           # 2. Overwrite in place (same inode), not mv or sed -i
+docker exec myapp grep server_name /etc/nginx/nginx.conf          # 3. Verify inside the container
+docker exec myapp nginx -t && docker exec myapp nginx -s reload   # 4. Check syntax, then reload
+docker restart myapp                                # 5. Only if the inode already changed: re-binds the file (brief downtime)
+```
+
+- A `:ro` mount cannot be written from inside the container, so always edit on the host.
+- For configs edited often, mount the directory instead (`-v $(pwd)/conf.d:/etc/nginx/conf.d`); a directory mount sees files replaced by rename.
+
 ## Container Management
 
 ```bash

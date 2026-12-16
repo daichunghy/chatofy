@@ -23,7 +23,7 @@ This repo runs the **AgentKit (AK) engineer kit**, installed project-native into
 - Orchestration protocols: `./.claude/rules/orchestration-protocol.md`
 - Documentation management: `./.claude/rules/documentation-management.md`
 - Review / audit / scope decisions: `./.claude/rules/review-audit-self-decision.md`
-- Skill routing: `./.claude/rules/skill-domain-routing.md`, `./.claude/rules/skill-workflow-routing.md`
+- Skill routing: `./.claude/rules/skill-domain-routing.md`
 
 **IMPORTANT:** Analyze the skills catalog and activate the skills that are needed for the task during the process.
 **IMPORTANT:** DO NOT modify skills in `~/.claude/skills` directory directly. **MUST** modify skills in this current working directory. Unless you are asked to do so.

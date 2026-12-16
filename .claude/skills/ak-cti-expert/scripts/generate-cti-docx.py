@@ -5,7 +5,7 @@ Generates professional CTI reports with charts, diagrams, and styled formatting.
 
 Usage:
     python3 generate-cti-docx.py <input.json> <output.docx>
-    python3 generate-cti-docx.py <input.json>  # outputs CTI-REPORT-<id>-<date>.docx
+    python3 generate-cti-docx.py <input.json>  # outputs <date>-CTI-REPORT-<id>.docx
 
 Input: JSON file matching the CTI report data schema (see sample-cti-report-data.json)
 Output: Professional .docx with cover page, TOC, charts, diagrams, styled sections.
@@ -85,7 +85,7 @@ def generate_output_path(data: dict, output_path: str = None) -> str:
     case = data.get("case", {})
     case_id = case.get("id", "CTI-001")
     date = case.get("date", datetime.date.today().isoformat())
-    return f"CTI-REPORT-{case_id}-{date}.docx"
+    return f"{date}-CTI-REPORT-{case_id}.docx"
 
 
 def build_report(data: dict) -> Document:

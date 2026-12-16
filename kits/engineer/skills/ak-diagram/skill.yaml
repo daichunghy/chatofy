@@ -1,0 +1,17 @@
+name: ak-diagram
+version: "3.0.2"
+description: Typed-IR diagram compiler with browser-backed PNG, SVG and video export.
+
+# Managed runtime for the browser-backed legacy paths only: PNG and DOM-SVG
+# capture in scripts/render.py and MP4/GIF recording in scripts/record.py.
+# `ak skill install engineer/ak-diagram` builds an isolated venv under
+# ~/.agentkit/cache/<hash>/venv; those scripts get its interpreter from
+# `ak skill env` and re-run under it. The typed-IR compiler
+# (scripts/compiler/compile.mjs) is pure Node and needs none of this.
+#
+# The pin matches references/snapshot-requirements.txt.
+runtime:
+  python:
+    version: ">=3.10"
+    packages:
+      - "playwright==1.62.0"

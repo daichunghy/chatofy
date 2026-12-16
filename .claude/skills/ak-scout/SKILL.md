@@ -7,12 +7,13 @@ keywords: [codebase, scouting, file-discovery, search]
 argument-hint: "[search-target] [ext] [--ultra]"
 metadata:
   author: agentkit
-  version: "1.1.2"
+  version: "1.1.3"
 ---
 
 # Scout
 
-Fast, token-efficient codebase scouting using parallel agents to find files needed for tasks.
+Find the files a task needs. Search locally by default and use parallel agents
+only for independent domains when the user authorized delegation.
 
 ## Arguments
 - Default: Use local search for one owner/path; partition only independent domains when delegation is authorized and useful (`./references/internal-scouting.md`)
@@ -38,7 +39,7 @@ explicit `--ultra` retains its separate five-candidate contract.
 
 1. Analyze user prompt to identify search targets
 2. Use a wide range of `search_files` patterns to find relevant files and estimate scale of the codebase
-3. Spawn parallel agents with divided directories only when the active runtime permits delegate_agent usage
+3. Spawn parallel agents with divided directories only when the user authorized delegation and the active runtime permits delegate_agent usage
 4. Collect results into concise report
 
 ## Runtime Tooling
@@ -69,22 +70,20 @@ Runtime mapping for `delegate_agent`:
 ### 1. Analyze Task
 - Parse user prompt for search targets
 - Identify key directories, patterns, file types, lines of code
-- Determine optimal SCALE value of subagents to spawn
 
 ### 2. Divide and Conquer
-- Split codebase into logical segments per agent
-- Assign each agent specific directories or patterns
-- Ensure no overlap, maximize coverage
+When delegating, give each agent a distinct directory or pattern scope so the
+scopes cover the search targets without overlap.
 
 ### 3. Register Scout Work
 - **Skip if:** Agent count ≤ 2 (overhead exceeds benefit)
 - Discover the live task-management surface and check for existing scout work
 - If available, register one scoped item per agent; otherwise update the active plan
-- Keep tracking concise: scope, assigned directories, current status, and timeout
+- Keep tracking concise: scope, assigned directories, and current status
 - Treat the active plan as the durable source of truth
 
 ### 4. Spawn Parallel Agents
-Load appropriate reference based on decision tree:
+Load the reference for the chosen route:
 - **Internal (Default):** `references/internal-scouting.md` (Explore subagents)
 - **External:** `references/external-scouting.md` (OpenCode)
 
@@ -92,16 +91,14 @@ Load appropriate reference based on decision tree:
 - Record each scope as in progress before spawning its agent
 - Prompt detailed instructions for each subagent with exact directories or files it should read
 - Size each scope to fit one subagent's context window; a scope that cannot fit is two scopes
-- Amount of subagents to-be-spawned depends on the current system resources available and amount of files to be scanned
+- Use as few subagents as cover the independent domains
 - Each subagent must return a detailed summary report to a main agent
 - In Codex Desktop, first expose deferred multi-agent tools through `tool_search` if they are not already visible.
 - If runtime policy blocks subagents because the user did not explicitly request delegation, continue with main-agent scouting instead of forcing a spawn.
 
 ### 5. Collect Results
-Invoke "the engineer project-organization skill" skill to organize the outputs.
-
-- Timeout: 3 minutes per agent (skip non-responders)
-- Record completed scopes and log timed-out agents in the report
+- Don't block on a stalled agent; skip it without restarting
+- Record completed scopes and list uncovered scopes in the report
 - Aggregate findings into single report
 - List unresolved questions at end
 
@@ -152,4 +149,4 @@ verifier mode inspired by LLM-as-a-Verifier, not the full framework.
 ## Workflow Position
 
 **Typically precedes:** `/ak-fix` (fix after locating code)
-**Related:** `the engineer debug skill` (investigate after scouting), `/ak-brainstorm` (explore after scouting), `the installed code-review skill` (scout edge cases before review, engineer tier)
+**Related:** `/ak-debug` (investigate after scouting), `/ak-brainstorm` (explore after scouting), `the installed code-review skill` (scout edge cases before review, engineer tier)

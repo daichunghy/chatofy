@@ -152,6 +152,6 @@ Any failure is a hard blocker. Print the failing check(s) and stop; do not
 ## Persisted location
 
 The built spec is written to
-`plans/reports/orchestrate-<timestamp>/jobs.yaml` before dispatch, per
+`plans/reports/<timestamp>-orchestrate/jobs.yaml` before dispatch, per
 `ak-orchestrate` convention. The handoff artifact path is preserved as an
 input pointer in the run report.

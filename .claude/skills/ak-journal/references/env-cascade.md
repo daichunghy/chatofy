@@ -8,7 +8,10 @@ default can override nothing further (`process.env` always wins).
 
 1. `process.env` — already-exported shell/CI variables.
 2. `<project>/.agentkit/.env` — project-scoped, preferred.
-3. `~/.agentkit/.env` — user-scoped, preferred.
+3. `$AGENTKIT_HOME/.env` — user-scoped, preferred. Falls back to `~/.agentkit/.env`
+   when `AGENTKIT_HOME` is unset or empty. Like the `ak` CLI, a non-absolute
+   `AGENTKIT_HOME` is refused: this layer is skipped with a warning on stderr,
+   so a project cannot supply user-scope values through it.
 4. `<project>/.claude/.env` — legacy project-scoped (backward compat).
 5. `~/.claude/.env` — legacy user-scoped (backward compat).
 

@@ -89,14 +89,23 @@
   "ak features list --json": {
     "exit": 0,
     "stdout": {
-      "skill_store": {
-        "enabled": true
-      },
-      "skill_overlays": {
-        "enabled": true
-      },
-      "skillx": {
-        "enabled": true
+      "schema_version": 1,
+      "kind": "features.list",
+      "data": {
+        "features": [
+          {
+            "name": "skill_store",
+            "enabled": true
+          },
+          {
+            "name": "skill_overlays",
+            "enabled": true
+          },
+          {
+            "name": "skillx",
+            "enabled": true
+          }
+        ]
       }
     }
   }

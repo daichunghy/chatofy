@@ -41,12 +41,35 @@ only the piece they were given.
   files the run produced once they are no longer needed. Leave the user's own
   caches and dependency stores alone.
 - Watch CPU, memory and disk between waves; reduce concurrency when the
-  machine is saturated.
+  machine is saturated. Disk is usually saturated first when sessions share a
+  drive: before each wave and at every check-in, read `ak host status --json`
+  when the installed `ak` has it (instant when `ak host watch` runs), else run
+  the `ak-orchestrate` skill's `scripts/disk_pressure.py`, and follow its
+  `disk-pressure.md` reference. `hold` (sustained active time ≥90% or latency
+  ≥100 ms) queues new builds, tests and preflights and backs off; `throttle`
+  admits one; `clean` (low free space) runs the owned-cache cleanup there
+  first; `unknown` admits heavy work serially. Run heavy commands through
+  `ak host gate -- <cmd>` so they also wait out a hold on their own.
+- At each check-in also read `<AgentKit home>/host/inbox/*.json` (or the
+  `inbox` field of `ak host status --json` per worktree) and relay a
+  worktree's entry to the sub-session working there.
+- Measure cache sprawl (`--caches`, `--size <worktrees root>`) at quiet points
+  and remove only what the run owns: exited temp dirs it created (preview,
+  then `--apply`), worktrees of archived or merged sessions with no running
+  process, and its own test caches. Use one temp subdir per session and a
+  shared Go build cache instead of per-worktree copies.
+- Add the disk segment to every progress line, for example
+  `disk 63% · 12 ms · D: 138 GB free · go`.
 
 ## Monitoring sub-sessions
 
 - Check each running sub-session at every orchestrator turn: running, waiting,
-  errored, stopped, or finished.
+  errored, stopped, or finished. Background subagents and the commands they
+  start count as workers too: check them at every turn as well.
+- A brief that asks for a long check (mutation, load, full end-to-end) states
+  a time budget. Past the budget, stop the worker and the processes it
+  started, and report the check as unverified, never as passed. Never wait in
+  an open-ended poll loop (`until pgrep …`, `while ! test -f …`).
 - Waiting on a question the orchestrator can answer inside the brief: answer
   it. Errored or stalled: read its last output, diagnose, then resume with a
   correction or re-dispatch a narrowed brief. Two failed re-dispatches of the
@@ -85,8 +108,12 @@ fix them in this run; that would leave the confirmed scope.
   and the project's review playbook (`REVIEW.md` or equivalent) and product
   principles when present.
 - Findings are fixed by the orchestrator or a fix sub-session, then a new
-  isolated review runs on the updated diff. Repeat until no blocking finding
-  remains; record any accepted non-blocking finding with its reason.
+  isolated review runs. Every round after the first reviews only the fix diff
+  and the contracts it touches, not the whole change again: a full re-read
+  keeps surfacing new low-severity items and the loop never converges.
+- Stop when no blocking finding remains; record any accepted non-blocking
+  finding with its reason. If the third round still finds new blockers, send
+  the pattern to the advisor before running another round.
 
 ## Verification before finishing
 
