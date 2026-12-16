@@ -252,13 +252,18 @@ describe('the settings dialog', () => {
     });
   });
 
-  /** A press as a pointer makes it: Radix decides "outside" on `pointerdown`. */
+  /**
+   * A press as a pointer makes it: Radix decides "outside" on `pointerdown`. Awaited,
+   * because Radix acts on a scripted click a microtask later than on a real one, so a
+   * check made at once would pass or fail before it had decided.
+   */
   const pressAsPointer = (target: Element | null | undefined) =>
-    act(() => {
+    act(async () => {
       target?.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0 }));
       target?.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0 }));
       target?.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, button: 0 }));
       target?.dispatchEvent(new MouseEvent('click', { bubbles: true, button: 0 }));
+      await Promise.resolve();
     });
 
   it("undoes from a toast's Undo without closing Settings", async () => {
@@ -275,7 +280,7 @@ describe('the settings dialog', () => {
     // Inside the dialog, so the modal's `pointer-events: none` on the body does not
     // reach it and a press on it is not a press beside the dialog.
     expect(button?.closest('[role="dialog"]')).toBe(dialog());
-    pressAsPointer(button);
+    await pressAsPointer(button);
     expect(undo).toHaveBeenCalledTimes(1);
     expect(view()).toBe('general');
     expect(dialog()).not.toBeNull();
@@ -336,7 +341,7 @@ describe('the settings dialog', () => {
 
   it('still closes on a press on the dimmed page beside it', async () => {
     await openAt('?settings=general');
-    pressAsPointer(document.querySelector('[data-slot="dialog-overlay"]') ?? document.body);
+    await pressAsPointer(document.querySelector('[data-slot="dialog-overlay"]') ?? document.body);
     expect(view()).toBeNull();
   });
 
@@ -350,7 +355,7 @@ describe('the settings dialog', () => {
         );
       });
       expect(view()).toBe('ai-context');
-      pressAsPointer(document.querySelector('[data-slot="dialog-overlay"]') ?? document.body);
+      await pressAsPointer(document.querySelector('[data-slot="dialog-overlay"]') ?? document.body);
       expect(view()).toBe('ai-context');
     });
 
