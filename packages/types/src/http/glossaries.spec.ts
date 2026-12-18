@@ -22,6 +22,24 @@ describe('filterGlossaryItems', () => {
     expect(filterGlossaryItems(items, 'Cửa hàng')).toEqual([items[3]]);
   });
 
+  it('does not treat unvoiced kana as a prefix of voiced kana', () => {
+    const kana = [
+      { original: 'か', translation: 'plain' },
+      { original: 'map', translation: 'が' },
+    ];
+    expect(filterGlossaryItems(kana, 'か')).toEqual([kana[0]]);
+    expect(filterGlossaryItems(kana, 'か\u3099')).toEqual([kana[1]]);
+  });
+
+  it('keeps a Hangul final consonant as part of its syllable', () => {
+    const hangul = [
+      { original: '가게', translation: 'Store' },
+      { original: '각', translation: 'Each' },
+    ];
+    expect(filterGlossaryItems(hangul, '가')).toEqual([hangul[0]]);
+    expect(filterGlossaryItems(hangul, '각'.normalize('NFD'))).toEqual([hangul[1]]);
+  });
+
   it('preserves Chinese and English matching, order, and display text', () => {
     expect(filterGlossaryItems(items, '会')).toEqual([items[2]]);
     expect(filterGlossaryItems(items, 'MEET')).toEqual([items[2]]);

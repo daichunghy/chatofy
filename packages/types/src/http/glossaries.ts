@@ -104,10 +104,11 @@ export function filterGlossaryItems<T extends Pick<GlossaryItem, 'original' | 't
 ): T[] {
   const trimmed = filter.trim();
   if (!trimmed) return items;
-  const q = normalizeForSearch(trimmed);
+  const normalizeGlossary = (text: string) => normalizeForSearch(text).normalize('NFC');
+  const q = normalizeGlossary(trimmed);
   if (!q) return [];
   return items.filter(
     (item) =>
-      normalizeForSearch(item.original).includes(q) || normalizeForSearch(item.translation).includes(q),
+      normalizeGlossary(item.original).includes(q) || normalizeGlossary(item.translation).includes(q),
   );
 }
