@@ -17,6 +17,23 @@ describe('filterGlossaryItems', () => {
     expect(filterGlossaryItems(items, 'ban do')).toEqual([items[1]]);
   });
 
+  it('matches pasted whitespace variants without changing the displayed term', () => {
+    const terms = [
+      { original: 'Tiếng\u00a0Việt', translation: 'Vietnamese' },
+      { original: 'map', translation: 'Bản  đồ' },
+      { original: 'Cửa hàng', translation: 'Store' },
+      { original: 'Tiếng-Việt', translation: 'Hyphenated' },
+    ];
+
+    expect(filterGlossaryItems(terms, 'tieng viet')).toEqual([terms[0]]);
+    expect(filterGlossaryItems(terms, '  tiếng\nViệt  ')).toEqual([terms[0]]);
+    expect(filterGlossaryItems(terms, 'ban\t do')).toEqual([terms[1]]);
+    expect(filterGlossaryItems(terms, 'CUA\u202fHANG')).toEqual([terms[2]]);
+    expect(filterGlossaryItems(terms, 'tieng-viet')).toEqual([terms[3]]);
+    expect(terms[0]?.original).toBe('Tiếng\u00a0Việt');
+    expect(terms[1]?.translation).toBe('Bản  đồ');
+  });
+
   it('matches composed and decomposed forms in either direction', () => {
     expect(filterGlossaryItems(items, 'Tiếng'.normalize('NFD'))).toEqual([items[0]]);
     expect(filterGlossaryItems(items, 'Cửa hàng')).toEqual([items[3]]);

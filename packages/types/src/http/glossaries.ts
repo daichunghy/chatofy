@@ -104,11 +104,14 @@ export function filterGlossaryItems<T extends Pick<GlossaryItem, 'original' | 't
 ): T[] {
   const trimmed = filter.trim();
   if (!trimmed) return items;
-  const normalizeGlossary = (text: string) => normalizeForSearch(text).normalize('NFC');
+  // Terms copied from documents may use non-breaking spaces or wrap across lines.
+  const normalizeGlossary = (text: string) =>
+    normalizeForSearch(text).normalize('NFC').replace(/\s+/gu, ' ');
   const q = normalizeGlossary(trimmed);
   if (!q) return [];
   return items.filter(
     (item) =>
-      normalizeGlossary(item.original).includes(q) || normalizeGlossary(item.translation).includes(q),
+      normalizeGlossary(item.original).includes(q) ||
+      normalizeGlossary(item.translation).includes(q),
   );
 }
