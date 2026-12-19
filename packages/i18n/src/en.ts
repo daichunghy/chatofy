@@ -707,7 +707,7 @@ export const en = {
   'web.history.downloadMarkdownMinutes': 'with minutes',
   'web.history.downloadSubtitles': 'Subtitles (.srt)',
   // Why Subtitles is unavailable: a cue needs a start, and some lines have none.
-  'web.history.subtitlesNeedTimes': 'Every line needs a time',
+  'web.history.subtitlesNeedTimes': 'Subtitles need at least one line, with a time for every line',
   'web.history.downloadRecording': 'Download recording',
   'web.history.preparingDownload': 'Preparing the download…',
   'web.history.copying': 'Copying…',

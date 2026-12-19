@@ -555,7 +555,7 @@ export const zh: Messages = {
   'web.history.downloadMarkdown': 'Markdown（.md）',
   'web.history.downloadMarkdownMinutes': '含纪要',
   'web.history.downloadSubtitles': '字幕（.srt）',
-  'web.history.subtitlesNeedTimes': '每一行都要有时间',
+  'web.history.subtitlesNeedTimes': '字幕至少需要一行，而且每一行都要有时间',
   'web.history.downloadRecording': '下载录音',
   'web.history.preparingDownload': '正在准备下载…',
   'web.history.copying': '正在复制…',

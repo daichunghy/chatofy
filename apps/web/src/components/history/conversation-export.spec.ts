@@ -275,6 +275,14 @@ describe('the subtitle export', () => {
     expect(() => transcriptSrt(gap)).toThrow();
   });
 
+  it('does not offer or write an empty SubRip file', () => {
+    for (const turns of [[], [turn({ sourceText: '  ', translations: {}, offsetMs: null })]]) {
+      const c = conversation({ turns });
+      expect(canExportSrt(c)).toBe(false);
+      expect(() => transcriptSrt(c)).toThrow(/At least one non-empty turn/);
+    }
+  });
+
   it('keeps a blank line inside a turn from splitting its cue', () => {
     const srt = transcriptSrt(conversation({ turns: [turn({ sourceText: 'A\n\nB' })] }));
     expect(srt).toContain('A\nB\n');

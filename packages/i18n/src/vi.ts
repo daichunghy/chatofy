@@ -564,7 +564,7 @@ export const vi: Messages = {
   'web.history.downloadMarkdown': 'Markdown (.md)',
   'web.history.downloadMarkdownMinutes': 'kèm biên bản',
   'web.history.downloadSubtitles': 'Phụ đề (.srt)',
-  'web.history.subtitlesNeedTimes': 'Mọi dòng cần có mốc thời gian',
+  'web.history.subtitlesNeedTimes': 'Phụ đề cần ít nhất một dòng và mỗi dòng phải có mốc thời gian',
   'web.history.downloadRecording': 'Tải bản ghi âm',
   'web.history.preparingDownload': 'Đang chuẩn bị tệp…',
   'web.history.copying': 'Đang sao chép…',

@@ -146,6 +146,14 @@ describe('the subtitle export', () => {
     assert.throws(() => transcriptSrt(untimed));
   });
 
+  it('does not offer or write an empty SubRip file', () => {
+    for (const turns of [[], [turn({ sourceText: '  ', translations: {}, offsetMs: null })]]) {
+      const c = conversation({ turns });
+      assert.equal(canExportSrt(c), false);
+      assert.throws(() => transcriptSrt(c), /At least one non-empty turn/);
+    }
+  });
+
   it('writes the SubRip timestamp', () => {
     assert.equal(srtTimestamp(3_723_045), '01:02:03,045');
   });

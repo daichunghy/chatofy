@@ -95,9 +95,11 @@ const MIN_CUE_MS = 1_000;
 /**
  * Whether the conversation can be written as subtitles at all: every cue needs a
  * start, and inventing one would put a line on screen when it was not said.
+ * At least one non-empty cue must be present.
  */
 export function canExportSrt(conversation: Pick<Conversation, 'turns' | 'languages'>): boolean {
-  return exportTurns(conversation).every((turn) => turn.offsetMs !== null);
+  const turns = exportTurns(conversation);
+  return turns.length > 0 && turns.every((turn) => turn.offsetMs !== null);
 }
 
 /** `HH:MM:SS,mmm`, the SubRip timestamp. */
@@ -127,6 +129,9 @@ export function transcriptSrt(conversation: Conversation): string {
     turn,
     start: turnStart(turn, conversation),
   }));
+  if (timed.length === 0) {
+    throw new Error('At least one non-empty turn is required to write subtitles');
+  }
   if (timed.some(({ start }) => start === null)) {
     throw new Error('Every turn needs an offset to be written as subtitles');
   }
@@ -148,5 +153,5 @@ export function transcriptSrt(conversation: Conversation): string {
       '\r\n',
     );
   });
-  return blocks.length ? `${blocks.join('\r\n\r\n')}\r\n` : '';
+  return `${blocks.join('\r\n\r\n')}\r\n`;
 }
